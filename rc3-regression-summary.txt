@@ -1,0 +1,22 @@
+lint rc=0 (php 8.3.6): 10 files
+smc_unit rc=0 :: == php/unit.php: 25 passed, 0 failed
+smc_prov rc=0 :: == php/pos_provenance.php: 4 passed, 0 failed
+smc_analysis rc=0 :: == analysis.test.js: 31 passed, 0 failed
+smc_parity rc=0 :: == undefined: 8 passed, 0 failed
+smc_weekly rc=0 :: == undefined: 7 passed, 0 failed
+smc_render rc=0 :: == render.test.js: 297 passed, 0 failed (297 checks) ; evidence in /home/claude/rc3/testws/tests/smc/evidence
+smc_rapid rc=0 :: == K-RAPID AAA->BBB (stale response arrives last): 19 passed, 0 failed
+smc_loadcal rc=0 :: == loadcal.test.js: 50 passed, 0 failed
+smc_mutation rc=0 :: KILLED   M6 previous symbol's structure summary left on screen while the next symbol loads  ->  == K-RAPID AAA->BBB (stale response arrives 
+phase1 rc=0 :: == Result: OK
+phase0 rc=0 :: == Result: 133 passed, 0 failed, 1 skipped
+app rc=0 :: == Result: 208 passed, 0 failed, 1 skipped
+app_nodq rc=0 :: == Result: 177 passed, 0 failed, 5 skipped
+rc13_storage rc=0 :: TOTAL: 46 passed, 0 failed
+rc13_state rc=0 :: TOTAL: 7 passed, 0 failed
+rc2 rc=0 :: == RC2 SUITE: OK
+rc3 rc=0 :: == RC3 SUITE: OK
+
+== TOTAL (excluding mutation-run counters): 1,563 passed, 0 failed, 7 skipped
+== rc3 unit 88, rc3 http 25, rc2 76, app 208, app_nodq 177, phase0 133, phase1 362, smc 441, rc13 53
+== mutants (tests/rc3/mutate.py): 16 of 16 killed (M7-M22); chart mutants 6 of 6
