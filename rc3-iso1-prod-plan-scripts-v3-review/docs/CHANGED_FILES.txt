@@ -1,0 +1,47 @@
+CHANGED FILES v2 -> v3
+(size and SHA-256 are the v3 values; v2 values are in rc3-iso1-prod-plan-scripts-v2-review/REVIEW_INDEX.txt)
+
+scripts/ (the 18-file plan bundle):
+  CHANGED      1335  54a3d15f05bc0f1d7f1033ba88c1ed9d5a7c8e3ce4faa24787ac28fb301fb45a  SHA256SUMS
+  CHANGED       543  0cab1a9514c4cb74ffe28e6d1bab9e079ff7904974b571b24b4d1106aee483e9  approved.env
+  CHANGED      6689  a9331b854f1a4063df5078da9ca733310c68670ab7b527f17ebb7606f4a23568  backup.sh
+  CHANGED      9042  eef8b46a8c09c04584e782fc9434ae3aa666ab9d2712fd8f418c4a3b74f97b96  cfg_facts.php
+  CHANGED     19698  ff71ea7fdf9b89c50cdc222d82275e3d83eade5eebbbca12bc978c219da95941  common.sh
+  CHANGED      7628  636639cc84729b55042748527df2e0518df839f7dc2aeb97496dbd6685676e96  cron_classify.sh
+  CHANGED      7070  067917c643e835d0b6d8acef9fc1626d7f9234aab5689760d4534577ce42ebbc  deploy.sh
+  unchanged    2736  64464e73c899aa0e33719efe00bb17899ece5375996b8db384745da8b42b6c6d  errlog.sh
+  unchanged     693  8bf6725ba9770b890483bf2f7d7cb185311aa53dae81492b8a22df3a79db3576  export_daily.sh
+  CHANGED      1469  74d7695c4f5400a268104b2440001a8c525ca2dcea10317c9a39a7142b6eb112  inspect_config.sh
+  unchanged    3549  764088df81304dc7b1e7695d7a72528448d011a606e7790a72acd5c82aa64d02  local_prep.sh
+  unchanged    1435  388ed4814a91657571faf7e5f2a9bd4ad1a7b1c0a8b11b13defb4e019e72c164  php_facts.sh
+  CHANGED      1934  7f48085b9e152ba199bdc6812f14f04c2bdd602130b61c13f809a2597b9ee2bf  preflight.sh
+  CHANGED      5842  5e1042ba92c8d84109f9d096f218c7738cccf0c250abf56e0ce7db0bf3d0772c  readiness.sh
+  unchanged    3520  e1078d3ff78d9ab7fb578e510eade6fe13db47b2b58e223e05461a8bfeb18d99  reopen.sh
+  CHANGED      5850  0560e8328c1cfb919bd2d6f5905118cc419a6eb73fd26f05c67b4e92f20f221e  rollback.sh
+  CHANGED      6009  1dd17c672e08dc233bff204b48cfb18fceb25295944acb66a424d83f5e18ef70  rsh_def.sh
+  unchanged    3204  defce183715dfb031256bd738b3f0e27e3f221372dfd4d47e62aa5568c714215  stage.sh
+
+tests/ (every test file; v2 versions are in rc3-iso1-prod-plan-scripts-v2-tests-review.txt):
+    2469  233d491af9d0b9e7939b011ccb27b314b65751c07e9477a8920586d1649c3859  tests/env.sh
+     228  13ccddbfac615553866f1f3af2d4bacdbf7977184bbae29251fa1b09ad320584  tests/make_sums.sh
+    2984  0f0c6d1898e03b7432ca63f66f44f8e6f1782d0ffabf36aa8f732bea3b5725a9  tests/mutation_check.sh
+     811  a101dfd45845f05e012cabf0e0cb27f71a1ea55c82e3a7927589ba4be3c22698  tests/run_all.sh
+     205  e3e0f0d57c0a16e4cf4c5e0875a8117e8d077dd0a27692c26cec5deccdf2cec9  tests/shim/crontab
+     216  f80a324590a19c8f7fa7bb935d0cbbf4ae89d641660c4bd686ebb163ea581180  tests/shim/date
+     369  55ca85490b283fc151eaf28ed862e738cf24a6cd024d1b2d8ee73ee97d5b95b6  tests/shim/mv
+    1995  4aa75d9efb23ab8a1bba205d53c7242a00dcee431c2c0304b35be2c7728ca722  tests/shim/ssh
+     367  1181afa835ac4f4470d2a7cc1031f112dc5c0fbe37dc79a5afac80ce7d41f401  tests/shim/tar
+    2540  9b9d751d8db490be40c4a5c25a60b26ba119a262e9c3ffcbd44d88c8c9960738  tests/steps.sh
+     926  d2c84d04498527134549b780da345f5aeee85dccfbde598af26b6b6af412954e  tests/t00_happy.sh
+    3898  ad811c9ab718a4c5cc54f2f568792ff547b7a96449f37cef0cbcde6f0ca6dd07  tests/t10_identity.sh
+    3572  509946899ce9b9d1bd4bd7305a8cac226e69fe2790a7fa31f7a7ead3f197b04e  tests/t20_interrupt.sh
+    5672  086f0614c84b0ed3437ebf35034a2c0882dbc277f5f91a689d989017d9f607aa  tests/t30_datachange.sh
+    6554  a452996fd38f81b985e08b6e20ebae652670a0c920d8610b85df226298606244  tests/t40_deploy.sh
+    3921  4b9853671ed97adcfd8d1e8d848433f7d9a0f484931846ca90e57e18b18faf64  tests/t50_integrity.sh
+    8614  0bdba4a55282297d99ab6d78ec3962e80bcd22ae844c833bfaa6556b0694fae4  tests/t60_config.sh
+    7533  11ae63c7340fb380e19f9b99f1634c1f919a28a1a69cdb07df2078e2b55d496b  tests/t70_readiness.sh
+   12776  805b4aa93fdd90060997d979f9adb592903940ab27546f619cda4ace664f27ee  tests/t80_misc.sh
+    5030  e431d8e39e032faabf6f4b28fa1cabccdd653c88470e5cce7fe398af8d940504  tests/t90_transport.sh
+    8896  e8f710efaf3cb2d6cab5d57262233c54a3503f5f2d7f2e1235e3780f07e2abc2  tests/t91_limits.sh
+
+Tests added: t90_transport.sh, t91_limits.sh, mutation_check.sh, run_all.sh. Tests changed: env.sh, steps.sh, shim/ssh, t60_config.sh, t70_readiness.sh, t80_misc.sh. Unchanged: make_sums.sh, shim/crontab, shim/date, shim/mv, shim/tar, t00, t10, t20, t30, t40, t50.

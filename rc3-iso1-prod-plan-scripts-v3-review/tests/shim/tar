@@ -1,0 +1,8 @@
+#!/bin/bash
+# TEST-ONLY fault injection. SLOW_TAR=<sec> sleeps before archiving; TAR_TOUCH=<file> appends a byte AFTER archiving (simulates a writer that bypassed the gate).
+case " $* " in *" -czf "*)
+  [ -z "${SLOW_TAR:-}" ] || sleep "$SLOW_TAR"
+  /usr/bin/tar "$@"; rc=$?
+  [ -z "${TAR_TOUCH:-}" ] || echo x >> "$TAR_TOUCH"
+  exit $rc;; esac
+exec /usr/bin/tar "$@"

@@ -1,0 +1,5 @@
+#!/bin/bash
+# TEST-ONLY: serves a synthetic crontab from $CRON_FILE
+[ "$1" = "-l" ] || exit 1
+[ -n "${CRON_FILE:-}" ] && [ -f "$CRON_FILE" ] || { echo "no crontab for test" >&2; exit 1; }
+cat "$CRON_FILE"

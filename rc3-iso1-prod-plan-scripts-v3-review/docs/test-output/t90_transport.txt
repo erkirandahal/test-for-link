@@ -1,0 +1,38 @@
+== T90 transport integrity: the remote side executes NOTHING unless it received exactly the announced bytes with the announced SHA-256 ==
+  PASS  control: a complete, correct payload executes
+  PASS  control: the script's side effect happened
+  PASS  control: runs from a 0400 file in a 0700 private directory with an empty stdin (not from a pipe, not via eval)
+  PASS  control: the private temp directory is removed afterwards
+  PASS  the receiver contains no eval and no piped shell: the payload is only ever run as a verified file
+  PASS  truncation at zero of the payload: refused, zero execution
+  PASS  truncation at zero: no temp directory left behind
+  PASS  truncation at begin of the payload: refused, zero execution
+  PASS  truncation at begin: no temp directory left behind
+  PASS  truncation at mid of the payload: refused, zero execution
+  PASS  truncation at mid: no temp directory left behind
+  PASS  truncation at end of the payload: refused, zero execution
+  PASS  truncation at end: no temp directory left behind
+  PASS  one extra byte after the payload: refused, zero execution
+  PASS  an appended command line after the payload: refused, never executed
+  PASS  5000 extra bytes: refused, zero execution
+  PASS  one byte changed at begin (same length): SHA-256 mismatch, zero execution
+  PASS  one byte changed at mid (same length): SHA-256 mismatch, zero execution
+  PASS  one byte changed at end (same length): SHA-256 mismatch, zero execution
+  PASS  announced length/digest fault 'badn:plus': refused, zero execution
+  PASS  announced length/digest fault 'badn:minus': refused, zero execution
+  PASS  announced length/digest fault 'badn:huge': refused, zero execution
+  PASS  announced length/digest fault 'badn:zero': refused, zero execution
+  PASS  announced length/digest fault 'baddigest': refused, zero execution
+  PASS  announced length/digest fault 'cmdjunk': refused, zero execution
+  PASS  SIGHUP during receipt at begin of the payload (stream then ends early): zero execution
+  PASS  HUP at begin: no temp directory left behind
+  PASS  SIGHUP during receipt at mid of the payload (stream then ends early): zero execution
+  PASS  HUP at mid: no temp directory left behind
+  PASS  SIGHUP during receipt at end of the payload (stream then ends early): zero execution
+  PASS  HUP at end: no temp directory left behind
+  PASS  receiver exits early (EPIPE toward the sender): rsh returns the failure promptly, zero execution
+  PASS  unwritable temp location: refused, zero execution
+  PASS  a script outside the verified inventory is never transmitted
+  PASS  no temp directories remain after the whole group
+
+RESULT: 35 passed, 0 failed

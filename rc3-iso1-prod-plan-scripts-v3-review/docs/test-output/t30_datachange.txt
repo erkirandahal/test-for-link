@@ -1,0 +1,35 @@
+== T30 application data changing: writers, fd holders, scanner, gate bypass ==
+  PASS  A: backup succeeds while a path-writer is hammering data/ (gate makes it fail closed)
+  PASS  A: the writer's writes FAILED during the closed window (proof that nothing wrote into the archived state)
+  PASS  A: archived live.json == hash in the sealed manifest
+  PASS  A: site open again and the writer resumes
+Terminated
+  PASS  B: a stray directory created during the closure is detected; site NOT reopened over it
+Terminated
+  PASS  B: the real tree is intact in the closed folder (nothing deleted or overwritten)
+  PASS  B: no verified backup was published
+  PASS  B: reopen.sh also refuses while the stray exists
+  PASS  B: reopen.sh refuses a stray (with takeover)
+  PASS  B: stray content preserved for the owner to inspect (nothing deleted automatically)
+  PASS  B: after the owner removes the stray, reopen succeeds
+  PASS  B: application identical to before
+  PASS  C: backup waits for the file holder and then succeeds
+  PASS  C: it really waited (>=5s) for the holder to finish
+  PASS  D: holder that outlives the drain budget => backup refused
+  PASS  D: site reopened, nothing published, lock released
+Terminated
+  PASS  E: a running scan.php (by command line) is detected, not just by pgrep pattern
+Terminated
+  PASS  F: a file changed during the tar => INCONSISTENT, backup refused
+  PASS  F: the changed file is named in the report
+  PASS  F: site reopened, nothing published
+  PASS  G: fresh backup
+  PASS  G: stage
+  PASS  G: a data file deleted since the backup stops the deploy
+  PASS  G: refusal reopened the site, nothing replaced, lock released
+  PASS  G: new/changed data files since the backup do NOT block the deploy
+  PASS  G: runtime data written since the backup is preserved by the deploy
+  PASS  G: rollback
+  PASS  G: rollback did NOT restore runtime data (by design)
+
+RESULT: 28 passed, 0 failed

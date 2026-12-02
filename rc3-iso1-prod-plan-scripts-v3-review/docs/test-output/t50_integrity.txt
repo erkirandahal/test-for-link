@@ -1,0 +1,25 @@
+== T50 script integrity: inventory, hashes, verified-only stream, pins ==
+  PASS  pristine bundle loads
+  PASS  one modified byte in a script is detected
+  PASS  modified SHA256SUMS is detected by the pinned root hash
+  PASS  script + regenerated SHA256SUMS still fails the pinned root
+  PASS  an extra helper script in the folder is refused
+  PASS  a missing script is refused
+  PASS  a subdirectory is refused
+  PASS  a symlink standing in for a script is refused
+  PASS  a hidden file is refused
+  PASS  wrong PLAN_ROOT_SHA refused
+  PASS  rsh refuses a script that is not in the verified inventory
+  PASS  rsh refuses non-.sh content
+  PASS  rsh refuses to let the caller override a pinned value
+  PASS  the drain minimum cannot be lowered from the command line
+  PASS  the ISO1 hash cannot be overridden from the command line
+  PASS  a malformed variable name is refused
+  PASS  nothing is sent before plan_load succeeded
+  PASS  edit on disk AFTER verification does not change what is sent
+  PASS  the injected command never ran
+  PASS  shell metacharacters in a value are inert
+  PASS  no command injection through a variable value
+  PASS  reader gone (EPIPE) AND SIGHUP mid-closure: the backup still completed, published and reopened the site
+
+RESULT: 22 passed, 0 failed

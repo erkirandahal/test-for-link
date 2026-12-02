@@ -1,0 +1,26 @@
+== T20 interruption: backup SIGTERM, backup SIGKILL, recovery ==
+  PASS  site is CLOSED while the backup runs (application path absent: 404 for web, cannot-open for cron/CLI)
+  PASS  a CLI/cron start of scan.php fails while closed
+  PASS  SIGTERM: backup reports INCOMPLETE
+  PASS  SIGTERM: site reopened automatically
+  PASS  SIGTERM: application identical to before
+  PASS  SIGTERM: incomplete folder exists, final BK name does NOT
+  PASS  SIGTERM: lock released
+  PASS  stage refuses the unfinished backup
+  PASS  deploy refuses the unfinished backup
+  PASS  rollback refuses the unfinished backup
+  PASS  an .incomplete path can never be presented as BK
+  PASS  a hand-made empty BK folder is not a verified backup
+  PASS  SIGKILL: site left CLOSED, tree intact in the closed folder
+  PASS  SIGKILL: lock left behind (stale)
+  PASS  SIGKILL: a NEW backup is refused while the site is closed (tells the operator why)
+  PASS  SIGKILL: same-stamp backup refused too
+  PASS  reopen without explicit takeover refused
+  PASS  reopen with explicit takeover restores the site
+  PASS  SIGKILL recovery: application byte-identical to before the backup
+  PASS  recovery released the lock
+  PASS  the killed backup is STILL not usable as a verified backup
+  PASS  a fresh backup afterwards succeeds
+  PASS  reopen on an open site is a no-op
+
+RESULT: 23 passed, 0 failed

@@ -1,0 +1,37 @@
+== T40 deploy/rollback: mixed versions, interruption, state verification ==
+  PASS  backup
+  PASS  stage
+  PASS  control: an in-place file-by-file swap IS observed as MIXED (    131 MIXED     140 new      32 old )
+  PASS  control cleanup: tree identical to baseline again
+  PASS  deploy verified
+  PASS  NO mixed old/new observation during the deploy (   2954 absent      80 new      52 old       1 transition )
+  PASS  observer saw old, then absent (closed), then new
+  PASS  no unknown content observed
+  PASS  a second deploy of the same backup is refused
+  PASS  rollback verified
+  PASS  NO mixed observation during the rollback (   2636 absent      52 new      74 old       2 transition )
+  PASS  tree identical to baseline after rollback
+  PASS  mid-swap: the application path does not exist (nothing can observe the half-replaced files)
+  PASS  SIGKILL: site closed, lock stale
+  info  state of the ten files in the closed tree: NNNOOOOOOO
+  PASS  SIGKILL left a genuinely MIXED closed tree
+  PASS  deploy refused while closed/interrupted
+  PASS  reopen refused: stale lock
+  PASS  reopen REFUSES to reopen a mixed state
+  PASS  the mixed tree is still not served
+  PASS  rollback refused without explicit takeover
+  PASS  rollback from the interrupted, closed, MIXED state
+  PASS  rollback removed the interrupted deploy's leftover temp copies
+  PASS  tree identical to baseline after recovery
+  PASS  after recovery the same backup can be deployed again
+  PASS  rollback REFUSES when a replaced file is neither baseline nor ISO1
+  PASS  refusal before any change reopened the site exactly as it was
+  PASS  rollback refuses when an 'unchanged' file was altered
+  PASS  rollback with config.php edited after the deploy
+  PASS  config.php left exactly as the owner had it
+  PASS  rollback at baseline is an idempotent no-op ... 
+  PASS  (and still verifies)
+  PASS  tampered sealed manifest detected
+  PASS  wrong SEAL_SHA refused
+
+RESULT: 33 passed, 0 failed

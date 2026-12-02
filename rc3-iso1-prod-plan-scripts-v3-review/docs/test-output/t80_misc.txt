@@ -1,0 +1,94 @@
+== T80 time gate, stage, binding, preflight, cron, error log, php facts, local prep ==
+  PASS  backup refused at Wed 12:00 NPT
+  PASS  an override variable is ignored (none exists)
+  PASS  Wed 10:40 NPT refused (the operation would run into 10:50)
+  PASS  Fri 15:45 NPT allowed
+  PASS  Fri 15:35 NPT refused
+  PASS  Sun 12:00 NPT allowed (window is Mon-Fri)
+  PASS  Wed 10:15 NPT allowed (finishes well before 10:50)
+  PASS  Sat allowed
+  PASS  stage
+  PASS  deploy refused at Wed 12:00 NPT
+  PASS  refused deploy leaves site open, no lock, nothing closed
+  PASS  deploy: override variable ignored
+  PASS  no script references an override variable
+  PASS  a wrong release archive is refused BEFORE extraction
+  PASS  nothing was extracted
+  PASS  a user-owned PHP binary is refused
+  PASS  PHP version mismatch refused
+  PASS  stage OK again
+  PASS  staging twice refused
+  PASS  deploy refuses when APP is a different directory (new inode) than the one backed up
+  PASS  rollback refuses too
+  PASS  original directory: deploy OK
+  PASS  rollback
+  PASS  a baseline file changed since the backup => refused while open, nothing closed
+  PASS  a NEW code file since the backup => refused (found after closing), site reopened
+  PASS  site reopened after that refusal
+  PASS  config.php permission change since the backup => refused
+  PASS  config.php EDIT since the backup (authorization 2) is allowed
+  PASS  config.php edit preserved by the deploy
+  PASS  rollback
+  PASS  preflight: modified baseline file detected
+  PASS  mark prints a state token
+  PASS  no change: continuity intact, clean
+  PASS  appended notice counted
+  PASS  appended fatal error detected (exit non-zero)
+  PASS  log text is never printed
+  PASS  rotation (new inode) => continuity BROKEN, verdict UNVERIFIED (not a pass)
+  PASS  rotation reported as BROKEN
+  PASS  copytruncate + regrowth beyond the old size (same inode, larger) => detected by fingerprints
+  PASS  truncation => detected
+  PASS  in-place rewrite of the head => detected
+  PASS  restored original: intact again
+  PASS  missing log => UNAVAILABLE (not a pass)
+  PASS  symlinked log refused
+  PASS  a log outside the account home refused
+bash: line 13: /home/ndta/bin/secret_wrapper.sh: Permission denied
+  PASS  direct CLI scan job recognized with PHP binary and version
+  PASS  curl with header token classified as compatible
+  PASS  ?t= caller classified as incompatible
+  PASS  wrapper script discovered
+  PASS  nested wrapper (2 levels) discovered
+  PASS  unreadable wrapper reported UNCLASSIFIED, separately
+  PASS  $VAR command reported UNCLASSIFIED
+  PASS  bash -c reported UNCLASSIFIED
+  PASS  unrelated jobs counted, not listed
+  PASS  unclassified entries make the account-crontab classification INCOMPLETE (not a pass)
+  PASS  the report states that ALL production callers are NOT accounted for
+  PASS  scope statement present
+  PASS  scope statement lists what is invisible (other accounts)
+  PASS  scope statement lists system cron
+  PASS  scope statement lists external callers
+  PASS  an incomplete report never prints a COMPLETE line
+  PASS  schedule check: every-minute job fires in window
+  PASS  schedule check: Jan-1 job does not
+  PASS  schedule check: name-based field is 'unknown', not guessed
+  PASS  no leak of: CANARY_TOKEN_HDR
+  PASS  no leak of: CANARY_TOKEN_CRON
+  PASS  no leak of: CANARY_TOKEN_QS
+  PASS  no leak of: CANARY_WRAPPER_BODY
+  PASS  no leak of: CANARY_INLINE
+  PASS  no leak of: CANARY_COMMENT
+  PASS  no leak of: canary.person
+  PASS  no leak of: https://
+  PASS  no leak of: trade.kiran
+  PASS  no leak of: */3
+  PASS  no leak of: */5
+  PASS  no leak of: mon-fri
+  PASS  no leak of: run_scan
+  PASS  no leak of: inner.sh
+  PASS  no leak of: outer.sh
+  PASS  no leak of: MAILTO
+  PASS  no leak of: X-NEPSE
+  PASS  no schedule fields in the output
+  PASS  a fully classified account crontab: COMPLETE, explicitly scoped to this account's crontab
+  PASS  ...yet ALL_PRODUCTION_CALLERS_ACCOUNTED is still NO
+  PASS  the old unscoped 'CRON_REPORT_COMPLETE' wording is gone
+  PASS  no readable crontab => not a pass
+  PASS  php_facts runs
+  PASS  reports the PHP version
+  PASS  php_facts prints no secrets
+  PASS  tampered archive stops local_prep BEFORE any extraction (no work dir created)
+
+RESULT: 90 passed, 0 failed

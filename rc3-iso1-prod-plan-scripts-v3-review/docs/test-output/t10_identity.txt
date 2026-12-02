@@ -1,0 +1,27 @@
+== T10 identity: wrong APP, wrong account, symlinks, permissions ==
+  PASS  wrong APP (other real copy) refused
+  PASS  APP with trailing slash refused
+  PASS  APP with .. refused
+  PASS  APP of another account refused
+  PASS  preflight: wrong APP refused
+  PASS  refusals leave no partial backup and no lock
+  PASS  backup path under another account's home refused
+  PASS  BK with .. into another account refused
+  PASS  running as another account refused
+  PASS  backup root owned by another account refused
+  PASS  backup root with group/other access refused
+  PASS  symlinked ANCESTOR of APP refused
+  PASS  preflight: symlinked ancestor refused
+  PASS  symlinked APP itself refused
+  PASS  symlinked BACKUP ROOT refused
+  PASS  group-writable APP ancestor refused
+  PASS  symlink INSIDE APP refused before the site is closed
+  PASS  site still open, nothing closed
+  PASS  hardlink inside APP refused
+  PASS  unusual file name refused
+  PASS  special file (fifo) refused
+  PASS  foreign-owned file refused
+  PASS  application tree untouched by all refusals
+  PASS  after cleanup the same backup succeeds
+
+RESULT: 24 passed, 0 failed

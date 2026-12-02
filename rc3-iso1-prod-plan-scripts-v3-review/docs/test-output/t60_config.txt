@@ -1,0 +1,56 @@
+== T60 static config inspection: never executes, never prints secrets ==
+  PASS  good config: push subject reported (public URL)
+  PASS  good config: alert e-mail validity reported without the address
+  PASS  good config: ntfy topic set, not shown
+  PASS  good config: proxies counted
+  PASS  good config: secrets defined, not shown
+  PASS  good config: data path resolved statically
+  PASS  good config: disable flags absent
+  PASS  no secret/address/topic in output: good config
+  PASS  define() flag detected
+  PASS  const flag detected
+  PASS  conditional define detected
+  PASS  defined-as-false is still 'defined' (a typo or false must be reviewed)
+  PASS  non-literal value is reported, not evaluated
+  PASS  non-literal data path is UNDETERMINED
+  PASS  dynamic define() counted
+  PASS  absence claims carry the caveat when dynamic code exists
+  PASS  hostile config flagged
+  PASS  not executed: hostile config (system/file_put_contents/backtick/include/eval/shutdown)
+  PASS  no secret/address/topic in output: hostile config
+  PASS  malformed config: syntax error is a NONZERO failure, no success line
+  PASS  malformed config: no success line and no facts reported from a file that does not compile
+  PASS  no secret/address/topic in output: malformed config
+  PASS  binary content refused (nonzero)
+  PASS  no secret/address/topic in output: binary config
+  PASS  oversized file refused (nonzero)
+  PASS  empty file: secrets MISSING
+  PASS  http:// subject not echoed
+  PASS  interpolated string is non-literal
+  PASS  empty secret flagged
+  PASS  empty ntfy reported
+  PASS  inline HTML flagged
+  PASS  no secret/address/topic in output: inline html
+  PASS  config.php as a symlink refused
+  PASS  config.php as a directory refused
+  PASS  clean config: success line
+  PASS  clean config: zero ambiguous constants
+  PASS  a secret defined twice (different values): ambiguous, nonzero
+  PASS  reported as ambiguous with the count
+  PASS  summary names the ambiguous important constant
+  PASS  no secret/address/topic in output: duplicate secret
+  PASS  ambiguous config never reports INSPECT_COMPLETE
+  PASS  a flag defined unconditionally AND conditionally: ambiguous
+  PASS  flag duplicate reported with count
+  PASS  define() plus const for NEPSE_DATA: ambiguous
+  PASS  NEPSE_DATA duplicate is UNDETERMINED, not resolved to either value
+  PASS  a duplicated NON-important name does not fail the inspection
+  PASS  ...but it is counted and reported
+  PASS  ...and its name is never printed
+  PASS  ALERT_EMAIL defined twice: ambiguous
+  PASS  no secret/address/topic in output: duplicate address
+  PASS  lint failure: failure line
+  PASS  lint failure: nonzero exit
+  PASS  no marker file anywhere after all cases
+
+RESULT: 53 passed, 0 failed

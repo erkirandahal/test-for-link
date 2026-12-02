@@ -1,0 +1,110 @@
+== T91 drain model, bounded inputs and fail-closed time gate ==
+  PASS  the shipped (production) approved.env has the web lifetime UNVERIFIED: fail closed until the owner records a verified value
+  PASS  backup refused while the web request lifetime is UNVERIFIED
+  PASS  ...nothing closed, no lock, no backup directory, application untouched
+  PASS  deploy refused while UNVERIFIED
+  PASS  ...deploy: nothing changed
+  PASS  rollback refused while UNVERIFIED
+  PASS  ...rollback: nothing changed
+  PASS  backup refused when the lifetime key is absent altogether
+  PASS  ...absent key: nothing changed
+  PASS  lifetime '0' refused
+  PASS  lifetime '901' refused
+  PASS  lifetime '01' refused
+  PASS  lifetime 'abc' refused
+  PASS  lifetime '9999999' refused
+  PASS  ...after all bad lifetimes: nothing changed
+  PASS  margin '0' refused
+  PASS  margin '601' refused
+  PASS  margin '01' refused
+  PASS  margin 'abc' refused
+  PASS  ...after all bad margins: nothing changed
+  PASS  DRAIN_SECONDS=3 < lifetime 3 + margin 1: refused
+  PASS  ...nothing closed
+  PASS  DRAIN_SECONDS below the pinned minimum: refused
+  PASS  ...nothing closed
+  PASS  DRAIN_SECONDS=4 == lifetime + margin: accepted
+  PASS  ...and the drain really waited at least DRAIN_SECONDS (elapsed 4s)
+  PASS  output states the observation limit
+  PASS  output states the verified lifetime and margin the drain rests on
+  PASS  the drain result is explicitly not claimed as proof about web requests
+  PASS  no claim that web requests are proven drained
+  PASS  visible web workers are reported as informational only
+  PASS  DRAIN_SECONDS='' refused
+  PASS  DRAIN_SECONDS='abc' refused
+  PASS  DRAIN_SECONDS='-1' refused
+  PASS  DRAIN_SECONDS='-0' refused
+  PASS  DRAIN_SECONDS='+5' refused
+  PASS  DRAIN_SECONDS='1e3' refused
+  PASS  DRAIN_SECONDS='0x10' refused
+  PASS  DRAIN_SECONDS='01' refused
+  PASS  DRAIN_SECONDS='0' refused
+  PASS  DRAIN_SECONDS='1801' refused
+  PASS  DRAIN_SECONDS='99999' refused
+  PASS  DRAIN_SECONDS='1000000' refused
+  PASS  DRAIN_SECONDS='99999999999999999999' refused
+  PASS  DRAIN_SECONDS='9223372036854775807' refused
+  PASS  DRAIN_SECONDS='18446744073709551616' refused
+  PASS  DRAIN_SECONDS='2 ' refused
+  PASS  DRAIN_SECONDS=' 2' refused
+  PASS  DRAIN_SECONDS='2;touch /home/ndta/EXEC_X' refused
+  PASS  DRAIN_SECONDS='$(touch /home/ndta/EXEC_X)' refused
+  PASS  DRAIN_SECONDS='`touch /home/ndta/EXEC_X`' refused
+  PASS  DRAIN_SECONDS='2|3' refused
+  PASS  ...every bad DRAIN_SECONDS left the application, the lock and the backup area untouched (and no injected command ran)
+  PASS  MAX_CLOSED_SECONDS='0' refused
+  PASS  MAX_CLOSED_SECONDS='3601' refused
+  PASS  MAX_CLOSED_SECONDS='abc' refused
+  PASS  MAX_CLOSED_SECONDS='00600' refused
+  PASS  MAX_CLOSED_SECONDS='-5' refused
+  PASS  MAX_CLOSED_SECONDS='99999999999999999999' refused
+  PASS  MAX_CLOSED_SECONDS='4294967296' refused
+  PASS  MAX_CLOSED_SECONDS='600;touch /home/ndta/EXEC_X' refused
+  PASS  MAX_CLOSED_SECONDS below DRAIN_SECONDS+60 refused
+  PASS  DRAIN_EXTRA='601' refused
+  PASS  DRAIN_EXTRA='abc' refused
+  PASS  DRAIN_EXTRA='-1' refused
+  PASS  DRAIN_EXTRA='1.5' refused
+  PASS  DRAIN_EXTRA='99999999999999999999' refused
+  PASS  empty DRAIN_EXTRA falls back to the default 120
+  PASS  ...bad MAX_CLOSED_SECONDS / DRAIN_EXTRA values: nothing touched
+  PASS  MAX_CLOSED_SECONDS = DRAIN_SECONDS + 60 accepted
+  PASS  clock value 'abc' => time gate refuses (fail closed)
+  PASS  clock value '0' => time gate refuses (fail closed)
+  PASS  clock value '123' => time gate refuses (fail closed)
+  PASS  clock value '-5' => time gate refuses (fail closed)
+  PASS  clock value '1e9' => time gate refuses (fail closed)
+  PASS  clock value '99999999999999999999' => time gate refuses (fail closed)
+  PASS  clock value '99999999999' => time gate refuses (fail closed)
+  PASS  clock value '17;id' => time gate refuses (fail closed)
+  PASS  ...bad clock values: nothing touched
+  PASS  time_gate '' (direct) refused: invalid duration
+  PASS  time_gate 'abc' (direct) refused: invalid duration
+  PASS  time_gate '-1' (direct) refused: invalid duration
+  PASS  time_gate '1e3' (direct) refused: invalid duration
+  PASS  time_gate '01' (direct) refused: invalid duration
+  PASS  time_gate '1 2' (direct) refused: invalid duration
+  PASS  time_gate '1000000' (direct) refused: invalid duration
+  PASS  time_gate '9999999' (direct) refused: invalid duration
+  PASS  time_gate '99999999999999999999' (direct) refused: invalid duration
+  PASS  time_gate '200001' (direct) refused: invalid duration
+  PASS  time_gate '5;touch /home/ndta/EXEC_X' (direct) refused: invalid duration
+  PASS  time_gate 0 on a Saturday: allowed
+  PASS  time_gate 3600 on a Saturday noon: allowed
+  PASS  time_gate 60 on Wednesday 12:00 NPT: refused (no override)
+  PASS  no injected command ran in any bounds test
+  PASS  web_static_check refuses code like: a.php
+  PASS  web_static_check refuses code like: sub/b.php
+  PASS  web_static_check refuses code like: c.php
+  PASS  web_static_check refuses code like: d.php
+  PASS  web_static_check accepts a finite set_time_limit and ignore_user_abort(false)
+  PASS  the real baseline application code passes the static check
+  PASS  backup refused when application code removes the time limit
+  PASS  ...site stayed open, no lock, no backup directory
+  PASS  preflight reports the UNVERIFIED drain model
+  PASS  ...and still completes (it is read-only)
+  PASS  preflight reports the pinned values
+  PASS  preflight runs the static time-limit check
+  PASS  preflight refuses code that defeats the time limit
+
+RESULT: 107 passed, 0 failed

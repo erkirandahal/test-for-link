@@ -1,0 +1,4 @@
+#!/bin/bash
+# TEST-ONLY fault injection: HANG_MV_AT=<n> hangs forever on the n-th rename of a *.deploytmp.* file (the test then kill -9s the shell).
+case "$*" in *.deploytmp.*) if [ -n "${HANG_MV_AT:-}" ]; then c=$(( $(cat /tmp/mvcount 2>/dev/null || echo 0) + 1 )); echo $c > /tmp/mvcount; [ "$c" -ne "$HANG_MV_AT" ] || exec sleep 600; fi;; esac
+exec /usr/bin/mv "$@"

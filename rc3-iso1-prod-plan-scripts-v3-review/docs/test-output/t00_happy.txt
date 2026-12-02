@@ -1,0 +1,14 @@
+== T00 happy path: preflight, backup, stage, deploy, rollback ==
+  PASS  preflight
+  PASS  backup verified
+  PASS  seal printed
+  PASS  published only after verification
+  PASS  application tree byte-identical after backup
+  PASS  site open again
+  PASS  stage verified
+  PASS  deploy verified
+  PASS  preflight now sees the new release as non-baseline (expected)
+  PASS  rollback verified
+  PASS  application tree byte-identical after deploy+rollback (config/data untouched)
+
+RESULT: 11 passed, 0 failed

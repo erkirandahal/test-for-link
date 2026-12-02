@@ -1,0 +1,13 @@
+t00_happy        RESULT: 11 passed, 0 failed
+t10_identity     RESULT: 24 passed, 0 failed
+t20_interrupt    RESULT: 23 passed, 0 failed
+t30_datachange   RESULT: 28 passed, 0 failed
+t40_deploy       RESULT: 33 passed, 0 failed
+t50_integrity    RESULT: 22 passed, 0 failed
+t60_config       RESULT: 53 passed, 0 failed
+t70_readiness    RESULT: 63 passed, 0 failed
+t80_misc         RESULT: 90 passed, 0 failed
+t90_transport    RESULT: 35 passed, 0 failed
+t91_limits       RESULT: 107 passed, 0 failed
+mutation_check   14 caught, 0 survived
+ALL_DONE

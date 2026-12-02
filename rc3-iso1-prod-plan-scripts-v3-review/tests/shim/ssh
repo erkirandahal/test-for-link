@@ -1,0 +1,19 @@
+#!/bin/bash
+# TEST-ONLY stand-in for ssh: runs the received remote command as TEST_USER on this machine (no network). Like real ssh, the command string is run by a shell on the "remote" side and stdin carries the payload.
+# SSH_FAULT (test-only fault injection on the stream/command): trunc:zero|begin|mid|end, extra:<text>, flip:begin|mid|end, hup:begin|mid|end (SIGHUP the remote receiver mid-stream),
+# badn:plus|minus (announced length wrong), baddigest (announced digest wrong), cmdjunk (non-numeric length).
+cmd="${@: -1}"; tmp=$(mktemp); trap 'rm -f $tmp' EXIT; cat > "$tmp"; size=$(wc -c < "$tmp")
+pos() { case "$1" in zero) echo 0;; begin) echo 10;; mid) echo $((size/2));; end) echo $((size-1));; esac; }
+run_remote() { runuser -u "${TEST_USER:?}" -- env "PATH=${SHIM_PATH:?}" ${FAKE_NOW:+FAKE_NOW=$FAKE_NOW} ${TEST_ENV:-} bash -c "$cmd"; }
+case "${SSH_FAULT:-}" in
+  trunc:*) head -c "$(pos "${SSH_FAULT#trunc:}")" "$tmp" | run_remote; exit ${PIPESTATUS[1]};;
+  extra:*) { cat "$tmp"; printf '%s' "${SSH_FAULT#extra:}"; } | run_remote; exit ${PIPESTATUS[1]};;
+  flip:*) o=$(pos "${SSH_FAULT#flip:}"); { head -c "$o" "$tmp"; printf 'Z'; tail -c +$((o+2)) "$tmp"; } | run_remote; exit ${PIPESTATUS[1]};;
+  hup:*) o=$(pos "${SSH_FAULT#hup:}")
+         { head -c "$o" "$tmp"; sleep 3; } | { run_remote & rp=$!; sleep 1.5; pkill -HUP -u "$TEST_USER" -f ndrsh; pkill -HUP -u "$TEST_USER" -x head; wait $rp; exit $?; }; exit $?;;
+  badn:*|cmdjunk) [[ $cmd =~ ^(.*ndrsh\ )([0-9]+)(\ [0-9a-f]{64})$ ]] || { echo "shim: command shape unexpected" >&2; exit 99; }
+         case "${SSH_FAULT#badn:}" in plus) n=$((BASH_REMATCH[2]+1));; minus) n=$((BASH_REMATCH[2]-1));; huge) n=99999999;; zero) n=0;; cmdjunk) n=12x;; esac
+         cmd="${BASH_REMATCH[1]}$n${BASH_REMATCH[3]}"; run_remote < "$tmp"; exit $?;;
+  baddigest) cmd=$(printf '%s' "$cmd" | sed 's/[0-9a-f]\{64\}$/0000000000000000000000000000000000000000000000000000000000000000/'); run_remote < "$tmp"; exit $?;;
+esac
+run_remote < "$tmp"

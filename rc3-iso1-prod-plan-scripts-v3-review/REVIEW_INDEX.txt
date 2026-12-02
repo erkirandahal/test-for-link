@@ -1,0 +1,68 @@
+REVIEW_INDEX.txt - RC3 ISO1 production plan scripts v3 (corrections to v2 after the independent audit)
+Production deployment remains unauthorized. Nothing here was run against production or staging; all tests used synthetic sandbox trees.
+Based on: commit 125c6c12d53709ddae392a137a7ee1666181c617 (v2 review directory). v2 files are untouched.
+PLAN_ROOT_SHA (sha256 of scripts/SHA256SUMS): 54a3d15f05bc0f1d7f1033ba88c1ed9d5a7c8e3ce4faa24787ac28fb301fb45a
+scripts/approved.env ships APPROVED_WEB_LIFETIME_SECONDS=UNVERIFIED, so backup/deploy/rollback refuse to close the site until the owner records a verified value (runbook gate G3).
+
+Layout: scripts/ = the 18-file bundle (this folder alone is the plan inventory); tests/ = sandbox test suite; docs/ = runbook, limitations, changes, saved test output, diff.
+REVIEW_SHA256SUMS lists every file below except itself and REVIEW_INDEX.txt; verify with:  sha256sum -c REVIEW_SHA256SUMS ; and (cd scripts && sha256sum -c SHA256SUMS)
+Test results (saved in docs/test-output/): 489 passed, 0 failed across 11 groups; mutation check: 14 of 14 mutations caught.
+
+size_bytes  sha256  file
+4317  3296760ee44087fd7fff5481d9bd92d076cf0888888d95abbed9d667cde6fd9f  docs/CHANGED_FILES.txt
+3961  4f06642d18decb9bdab0a3c7b6660985ee52bc88290ba5ebe354578ae49b79e3  docs/CHANGES_V2_TO_V3.md
+3874  3ed02ba56541e59b654489ef32c73fe231ebde3dcd4beeac367357df81d20a75  docs/LIMITATIONS_V3.md
+10955  5c6f4213db6150ff80f991d2e73688921d445d8be7781c9ec561b3b473cd75f9  docs/RUNBOOK_V3.md
+37689  31c6ac6ce328647c190e5d358694738c6371948ac199c655166d98062fbfbe7f  docs/diff_v2_to_v3_scripts.patch
+544  954878cdb1f26defef8a82b335831e1c1f5814c989c1b8d63aed96ab748afedf  docs/test-output/SUMMARY.txt
+1233  a3584681fe552b84d818e8c5c14fce4a098f6114d9d75e2fc949652114f8cc8b  docs/test-output/mutation_check.txt
+505  54c828735985913e6a029a3ea1f6961717a26c9d388f1300a91d63d7515bd52b  docs/test-output/t00_happy.txt
+1138  3475519774d9740ef367681c55a4587af98e69a7f41b129e005ee66a07fe8f97  docs/test-output/t10_identity.txt
+1362  62009f36e042b1c082cc31c5dd3ba9cf264cc23172a876f56c7695512ca9fae0  docs/test-output/t20_interrupt.txt
+1917  56128fa4af306ca22dd9443af37a5f21c8df877ff52df5c652a7b8ddaae694be  docs/test-output/t30_datachange.txt
+1968  63909a67a27bcc983f48b3fceceff49e7a7f7bbd167df5d0ec25061cd81f464c  docs/test-output/t40_deploy.txt
+1280  877774bf4a48a09915d9a9c36a2013ad03ac907ae8c3d27d04d96060740ca4f8  docs/test-output/t50_integrity.txt
+2759  4b424ee41ceae24b12dd231a4c40dfcac4d83314815f3e3d6719f54deff062fe  docs/test-output/t60_config.txt
+3554  0384a47fbbebe5afedd19c4e0fe88df288ec9ede86aecffe450f7c40eabb119d  docs/test-output/t70_readiness.txt
+4303  8bd1089964ee29f2a65c2ae62800966ab8547311d687bc047b419fa93de3a303  docs/test-output/t80_misc.txt
+2666  a71b98ecc10e689599ca13616cdd1558aa9eb53bf67fc3ba154d1793c73ae202  docs/test-output/t90_transport.txt
+5615  d6e289430fdd01bd037d42f8c4d17ab60d4d8841a09b4451e0c88e71c857cb95  docs/test-output/t91_limits.txt
+1335  54a3d15f05bc0f1d7f1033ba88c1ed9d5a7c8e3ce4faa24787ac28fb301fb45a  scripts/SHA256SUMS
+543  0cab1a9514c4cb74ffe28e6d1bab9e079ff7904974b571b24b4d1106aee483e9  scripts/approved.env
+6689  a9331b854f1a4063df5078da9ca733310c68670ab7b527f17ebb7606f4a23568  scripts/backup.sh
+9042  eef8b46a8c09c04584e782fc9434ae3aa666ab9d2712fd8f418c4a3b74f97b96  scripts/cfg_facts.php
+19698  ff71ea7fdf9b89c50cdc222d82275e3d83eade5eebbbca12bc978c219da95941  scripts/common.sh
+7628  636639cc84729b55042748527df2e0518df839f7dc2aeb97496dbd6685676e96  scripts/cron_classify.sh
+7070  067917c643e835d0b6d8acef9fc1626d7f9234aab5689760d4534577ce42ebbc  scripts/deploy.sh
+2736  64464e73c899aa0e33719efe00bb17899ece5375996b8db384745da8b42b6c6d  scripts/errlog.sh
+693  8bf6725ba9770b890483bf2f7d7cb185311aa53dae81492b8a22df3a79db3576  scripts/export_daily.sh
+1469  74d7695c4f5400a268104b2440001a8c525ca2dcea10317c9a39a7142b6eb112  scripts/inspect_config.sh
+3549  764088df81304dc7b1e7695d7a72528448d011a606e7790a72acd5c82aa64d02  scripts/local_prep.sh
+1435  388ed4814a91657571faf7e5f2a9bd4ad1a7b1c0a8b11b13defb4e019e72c164  scripts/php_facts.sh
+1934  7f48085b9e152ba199bdc6812f14f04c2bdd602130b61c13f809a2597b9ee2bf  scripts/preflight.sh
+5842  5e1042ba92c8d84109f9d096f218c7738cccf0c250abf56e0ce7db0bf3d0772c  scripts/readiness.sh
+3520  e1078d3ff78d9ab7fb578e510eade6fe13db47b2b58e223e05461a8bfeb18d99  scripts/reopen.sh
+5850  0560e8328c1cfb919bd2d6f5905118cc419a6eb73fd26f05c67b4e92f20f221e  scripts/rollback.sh
+6009  1dd17c672e08dc233bff204b48cfb18fceb25295944acb66a424d83f5e18ef70  scripts/rsh_def.sh
+3204  defce183715dfb031256bd738b3f0e27e3f221372dfd4d47e62aa5568c714215  scripts/stage.sh
+2469  233d491af9d0b9e7939b011ccb27b314b65751c07e9477a8920586d1649c3859  tests/env.sh
+228  13ccddbfac615553866f1f3af2d4bacdbf7977184bbae29251fa1b09ad320584  tests/make_sums.sh
+2984  0f0c6d1898e03b7432ca63f66f44f8e6f1782d0ffabf36aa8f732bea3b5725a9  tests/mutation_check.sh
+811  a101dfd45845f05e012cabf0e0cb27f71a1ea55c82e3a7927589ba4be3c22698  tests/run_all.sh
+205  e3e0f0d57c0a16e4cf4c5e0875a8117e8d077dd0a27692c26cec5deccdf2cec9  tests/shim/crontab
+216  f80a324590a19c8f7fa7bb935d0cbbf4ae89d641660c4bd686ebb163ea581180  tests/shim/date
+369  55ca85490b283fc151eaf28ed862e738cf24a6cd024d1b2d8ee73ee97d5b95b6  tests/shim/mv
+1995  4aa75d9efb23ab8a1bba205d53c7242a00dcee431c2c0304b35be2c7728ca722  tests/shim/ssh
+367  1181afa835ac4f4470d2a7cc1031f112dc5c0fbe37dc79a5afac80ce7d41f401  tests/shim/tar
+2540  9b9d751d8db490be40c4a5c25a60b26ba119a262e9c3ffcbd44d88c8c9960738  tests/steps.sh
+926  d2c84d04498527134549b780da345f5aeee85dccfbde598af26b6b6af412954e  tests/t00_happy.sh
+3898  ad811c9ab718a4c5cc54f2f568792ff547b7a96449f37cef0cbcde6f0ca6dd07  tests/t10_identity.sh
+3572  509946899ce9b9d1bd4bd7305a8cac226e69fe2790a7fa31f7a7ead3f197b04e  tests/t20_interrupt.sh
+5672  086f0614c84b0ed3437ebf35034a2c0882dbc277f5f91a689d989017d9f607aa  tests/t30_datachange.sh
+6554  a452996fd38f81b985e08b6e20ebae652670a0c920d8610b85df226298606244  tests/t40_deploy.sh
+3921  4b9853671ed97adcfd8d1e8d848433f7d9a0f484931846ca90e57e18b18faf64  tests/t50_integrity.sh
+8614  0bdba4a55282297d99ab6d78ec3962e80bcd22ae844c833bfaa6556b0694fae4  tests/t60_config.sh
+7533  11ae63c7340fb380e19f9b99f1634c1f919a28a1a69cdb07df2078e2b55d496b  tests/t70_readiness.sh
+12776  805b4aa93fdd90060997d979f9adb592903940ab27546f619cda4ace664f27ee  tests/t80_misc.sh
+5030  e431d8e39e032faabf6f4b28fa1cabccdd653c88470e5cce7fe398af8d940504  tests/t90_transport.sh
+8896  e8f710efaf3cb2d6cab5d57262233c54a3503f5f2d7f2e1235e3780f07e2abc2  tests/t91_limits.sh

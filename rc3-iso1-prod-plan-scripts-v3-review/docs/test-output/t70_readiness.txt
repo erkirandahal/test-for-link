@@ -1,0 +1,66 @@
+== T70 daily-history readiness (local copy only) ==
+  PASS  export_daily streams a tar of data/daily
+  PASS  good data: 3 symbol files checked, 0 rejected
+  PASS  no coverage basis => hard failure
+  PASS  fewer symbol files than expected => hard failure
+  PASS  EXPECT_MIN_SYMBOLS=0 refused
+  PASS  an expected symbol with no file => hard failure
+  PASS  malformed expected-symbols file refused
+  PASS  all expected symbols present
+  PASS  REGRESSION: an EMPTY expected-symbols file is refused (it used to pass with zero symbols)
+  PASS  a file holding only a blank line is refused
+  PASS  a file of only blank lines is refused (zero real symbols)
+  PASS  REGRESSION: duplicate symbols refused
+  PASS  duplicate symbols that are not adjacent are refused
+  PASS  lower-case entry refused
+  PASS  entry with an inner space refused
+  PASS  entry with a trailing space refused
+  PASS  CRLF line endings refused
+  PASS  blank line in the middle refused
+  PASS  1-character symbol refused (application rule is 2-12)
+  PASS  13-character symbol refused
+  PASS  symbol with a punctuation character refused
+  PASS  path-like entry refused
+  PASS  an unterminated final line is refused instead of silently skipped
+  PASS  NUL byte in the file refused
+  PASS  a symlinked expected-symbols file is refused
+  PASS  a missing expected-symbols file is refused
+  PASS  control: a valid list of 3 still passes
+  PASS  EXPECT_MIN_SYMBOLS='0' refused (zero/malformed/out-of-range coverage basis)
+  PASS  EXPECT_MIN_SYMBOLS='00' refused (zero/malformed/out-of-range coverage basis)
+  PASS  EXPECT_MIN_SYMBOLS='000' refused (zero/malformed/out-of-range coverage basis)
+  PASS  EXPECT_MIN_SYMBOLS='-1' refused (zero/malformed/out-of-range coverage basis)
+  PASS  EXPECT_MIN_SYMBOLS='+3' refused (zero/malformed/out-of-range coverage basis)
+  PASS  EXPECT_MIN_SYMBOLS=' 3' refused (zero/malformed/out-of-range coverage basis)
+  PASS  EXPECT_MIN_SYMBOLS='3x' refused (zero/malformed/out-of-range coverage basis)
+  PASS  EXPECT_MIN_SYMBOLS='abc' refused (zero/malformed/out-of-range coverage basis)
+  PASS  EXPECT_MIN_SYMBOLS='1.5' refused (zero/malformed/out-of-range coverage basis)
+  PASS  EXPECT_MIN_SYMBOLS='9999999' refused (zero/malformed/out-of-range coverage basis)
+  PASS  an EMPTY EXPECT_MIN_SYMBOLS alone is not a coverage basis
+  PASS  a list shorter than the declared minimum is refused
+  PASS  list and minimum agree: passes
+  PASS  readiness never modified the (synthetic) production tree
+  PASS  tar with an empty daily/ => zero files is a HARD FAILURE
+  PASS  empty tar refused
+  PASS  garbage tar refused
+  PASS  symlink member refused
+  PASS  malformed path refused: daily/../AAA.json
+  PASS  malformed path refused: daily/a b.json
+  PASS  malformed path refused: daily/sub/AAA.json
+  PASS  malformed path refused: daily/aaa.json
+  PASS  malformed path refused: daily/AAA.txt
+  PASS  malformed path refused: /etc/AAA.json
+  PASS  malformed path refused: other/AAA.json
+  PASS  malformed path refused: daily/AAAAAAAAAAAAAAA.json
+  PASS  a FUTURE-dated history is REJECTED (would be daily_history_corrupt after deploy)
+  PASS  rejection counted
+  PASS  corrupt JSON is REJECTED
+  PASS  single good file passes
+  PASS  production tree untouched by export + readiness
+  PASS  work path containing quote, dollar and space is safe
+  PASS  DAILY_TAR as a symlink refused
+  PASS  export refuses zero files and emits no data
+  PASS  export refuses a missing daily directory
+  PASS  export refuses a symlink inside daily/ and emits no data
+
+RESULT: 63 passed, 0 failed

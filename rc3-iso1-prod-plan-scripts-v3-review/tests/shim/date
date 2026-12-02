@@ -1,0 +1,4 @@
+#!/bin/bash
+# TEST-ONLY: pins "now" for the time gate only (date -u +%s); everything else is the real date.
+if [ -n "${FAKE_NOW:-}" ] && [ "$*" = "-u +%s" ]; then echo "$FAKE_NOW"; exit 0; fi
+exec /usr/bin/date "$@"
