@@ -1,0 +1,1394 @@
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/api.php release/nepse-combined-rc3-20261201-iso1/api.php
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/api.php	2026-12-01 11:54:40.733786782 +0000
++++ release/nepse-combined-rc3-20261201-iso1/api.php	2026-12-01 15:40:42.404728992 +0000
+@@ -8,12 +8,15 @@
+         header('Access-Control-Allow-Headers: Content-Type, X-Daily-Key'); header('Access-Control-Allow-Methods: POST, OPTIONS');
+     }
+     if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
++    nd_secret_gate('dkey');   // RC3 (F10): a source that keeps sending wrong upload keys is slowed down (429); the key it tried is never logged
+     $K = nd_read('daily_key', []); $k = (string)($_SERVER['HTTP_X_DAILY_KEY'] ?? '');
+     if ($_SERVER['REQUEST_METHOD'] !== 'POST' || $k === '' || empty($K['hash']) || time() > (int)($K['exp'] ?? 0) || !hash_equals((string)$K['hash'], hash('sha256', $k)))
+-        nd_json(['error' => 'bad_key'], 403);
++        { if ($_SERVER['REQUEST_METHOD'] === 'POST') nd_secret_fail('dkey'); nd_json(['error' => 'bad_key'], 403); }
++    nd_secret_ok('dkey');
+     $in = json_decode(file_get_contents('php://input'), true) ?: [];
+     $n = nd_daily_ingest($in['daily'] ?? []);   // RC2 (H2): validated; never a revision (revisions are an admin action in the desk, action=push)
+-    nd_json(['ok' => true, 'daily' => $n, 'rejected' => $GLOBALS['nd_daily_ingest_result']['rejected'] ?? new stdClass()]);
++    $rj = $GLOBALS['nd_daily_ingest_result']['rejected'] ?? [];   // RC3: honest status, like update.php
++    nd_json(['ok' => !$rj, 'status' => !$rj ? 'ok' : ($n ? 'partial' : 'rejected'), 'daily' => $n, 'rejected' => $rj ?: new stdClass(), 'critical' => $GLOBALS['nd_daily_ingest_result']['critical'] ?? []], !$rj ? 200 : ($n ? 207 : 422));
+ }
+ $ND_ME = nd_session();                                   // server-side session cookie only
+ if (!$ND_ME) nd_json(['error' => 'signed_out'], 401);
+@@ -49,6 +52,7 @@
+         nd_json(['ok' => true]);
+     }
+     if ($action_p === 'push_test' && $_SERVER['REQUEST_METHOD'] === 'POST') {
++        if (nd_push_disabled()) nd_json(['ok' => false, 'delivered' => 0, 'disabled' => true, 'error' => 'push_disabled'], 503);   // staging switch ND_PUSH_DISABLE
+         $n = nd_push_user($ND_UID, 'NEPSE Desk: phone alerts are on', 'You will get stop-loss, confirmed BUY, target and watch alerts here.', ['priority' => 'P3', 'tag' => 'test']);
+         nd_json(['ok' => $n > 0, 'delivered' => $n, 'devices' => count((array)nd_uread('push_subs', []))]);
+     }
+@@ -137,12 +141,13 @@
+     if (!nd_is_admin()) nd_json(['error' => 'admin_only'], 403);   // shared market files: admin only
+     $in = json_decode(file_get_contents('php://input'), true) ?: [];
+     $ok = ['universe', 'turnover', 'suggest', 'market_smc', 'insight_0', 'insight_1', 'insight_2', 'levels', 'prices', 'smc', 'lists'];
+-    $done = []; $daily = nd_daily_ingest($in['daily'] ?? [], ($in['revision'] ?? false) === true);   // RC2 (H2): revision=true is the audited, backed-up correction procedure
++    $done = []; $daily = nd_daily_ingest($in['daily'] ?? [], ($in['revision'] ?? false) === true, ($in['confirm_shrink'] ?? false) === true);   // revision=true is the audited, backed-up correction procedure; a revision that would SHRINK stored history also needs confirm_shrink=true (RC3 F6)
+     if ($daily) $done[] = "daily:$daily";
+     $rejD = $GLOBALS['nd_daily_ingest_result']['rejected'] ?? [];
+-    $rejL = [];
++    $rejL = []; $rejF = [];
+     foreach ((array)($in['files'] ?? []) as $name => $value) {
+         if (!in_array($name, $ok, true) || !is_array($value)) continue;
++        [$vc, $vwhy] = nd_shared_validate($name, $value); if ($vwhy) { $rejF[$name] = $vwhy; continue; }   // RC3 (F9): structure checked like update.php; reported to the caller
+         if ($name === 'levels') { [$okRows, $rejL] = nd_levels_filter($value['rows'] ?? [], nd_read('levels', ['rows' => []])['rows'] ?? []); $value['rows'] = $okRows; if ($rejL) nd_levels_audit('levels.rejected', 'admin push: ' . json_encode($rejL, JSON_UNESCAPED_UNICODE)); }   // RC2 (H3)
+         $lkN = in_array($name, ['levels', 'prices', 'smc'], true) ? nd_lock('analysis', 15) : ($name === 'lists' ? nd_lock('lists', 10) : null);
+         if (in_array($name, ['levels', 'prices', 'smc', 'lists'], true) && !$lkN) continue;
+@@ -151,7 +156,7 @@
+         nd_write($name, $value); $done[] = $name; nd_unlock($lkN);
+     }
+     if ($done) nd_audit('data.push', '', implode(',', $done));
+-    nd_json(['ok' => true, 'written' => $done, 'rejected_daily' => $rejD ?: new stdClass(), 'rejected_levels' => $rejL ?: new stdClass(), 'at' => date('c')]);
++    nd_json(['ok' => true, 'written' => $done, 'rejected_daily' => $rejD ?: new stdClass(), 'rejected_levels' => $rejL ?: new stdClass(), 'rejected_files' => $rejF ?: new stdClass(), 'critical' => $GLOBALS['nd_daily_ingest_result']['critical'] ?? [], 'at' => date('c')]);
+ }
+ 
+ /* RC2 (H3): an administrator reviews a trader-submitted plan (clears `unreviewed`), or sends it back by removing it; both are audited. */
+@@ -236,9 +241,11 @@
+ if ($action === 'test_email' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+     // RC2 (M6): administrators only, 3 per hour, audited; the reply no longer lists the recipients' addresses
+     if (!nd_is_admin()) { nd_audit('mail.test_refused', '', 'not an administrator'); nd_json(['error' => 'admin_only'], 403); }
++    if (nd_mail_disabled()) { nd_audit('mail.test_refused', '', 'ND_MAIL_DISABLE is on'); nd_json(['ok' => false, 'sent' => 0, 'recipients' => 0, 'disabled' => true, 'error' => 'mail_disabled'], 503); }   // staging switch: no mail() call, never reported as sent
+     if (!nd_rate_allow('test_email', 'all', 3, 3600)) { nd_audit('mail.test_refused', '', 'rate limited'); nd_json(['error' => 'rate_limited'], 429); }
+     $to = nd_alert_emails(); nd_audit('mail.test', '', count($to) . ' recipient(s)');
+-    $ok = 0; foreach ($to as $e) $ok += @mail($e, 'NEPSE Desk test email', "This is a test from your NEPSE Desk website. Alerts will come from this address.\nIf this landed in spam, mark it Not spam.", "From: NEPSE Desk <" . ((defined('ALERT_FROM') && ALERT_FROM !== '') ? ALERT_FROM : 'alerts@' . ($_SERVER['HTTP_HOST'] ?? 'localhost')) . ">\r\nContent-Type: text/plain; charset=UTF-8\r\n") ? 1 : 0;
++    $from = (defined('ALERT_FROM') && ALERT_FROM !== '') ? ALERT_FROM : 'alerts@' . ($_SERVER['HTTP_HOST'] ?? 'localhost');
++    $ok = 0; foreach ($to as $e) $ok += nd_mail($e, 'NEPSE Desk test email', "This is a test from your NEPSE Desk website. Alerts will come from this address.\nIf this landed in spam, mark it Not spam.", $from) ? 1 : 0;   // RC3: through nd_mail (the single guarded mail path, logged)
+     nd_json(['ok' => $ok > 0, 'sent' => $ok, 'recipients' => count($to)]);
+ }
+ 
+@@ -284,7 +291,7 @@
+         foreach (['tp1', 'tp2'] as $k) if (array_key_exists($k, $in)) $pos[$i][$k] = $num($k);
+         if (array_key_exists('note', $in)) $pos[$i]['note'] = mb_substr((string)$in['note'], 0, 300);
+         if (!empty($in['close'])) { $pos[$i]['state'] = 'MANUALLY_CLOSED'; $pos[$i]['closed'] = $date; $pos[$i]['qty_open'] = 0; }
+-        nd_pos_save($pos); nd_json(['ok' => true, 'position' => $pos[$i], 'warning' => $warn]);
++        nd_pos_save($pos); nd_engine_touch('position_changed'); nd_json(['ok' => true, 'position' => $pos[$i], 'warning' => $warn]);   // RC3: a changed stop / target / manual close is a position change like every other (the engine re-reads it)
+     }
+ 
+     if ($action === 'position_delete') {
+@@ -342,6 +349,7 @@
+     nd_json(['ok' => true, 'prefs' => $p]);
+ }
+ if ($action === 'notify_test' && $_SERVER['REQUEST_METHOD'] === 'POST') {
++    if (!nd_rate_allow('notify_test', (string)nd_current_user(), 10, 3600)) { nd_audit('notify.test_refused', '', 'rate limited'); nd_json(['error' => 'rate_limited'], 429); }   // RC3: a test sends a real push / email; it must not be a mail cannon
+     $in = json_decode(file_get_contents('php://input'), true) ?: [];
+     $pri = in_array(($in['priority'] ?? 'P1'), ['P0', 'P1', 'P2', 'P3', 'P4'], true) ? $in['priority'] : 'P1';
+     $r = nd_notify([['scope' => 'personal', 'owner' => nd_current_user(), 'rule' => 'test_' . strtolower($pri) . '_' . time(),
+@@ -370,10 +378,10 @@
+     if ($action === 'people_password') {
+         $pw = (string)($in['password'] ?? ''); if (strlen($pw) < 8) $pw = bin2hex(random_bytes(5));
+         $r = nd_user_set_password($target['id'], $pw);
+-        if (isset($r['error'])) nd_json($r, 400);
+-        $t = nd_user($target['id']); $t['must_change'] = true; nd_user_put($t);
+-        nd_audit('people.password_reset', $target['id'], $target['username']);
+-        nd_json(['ok' => true, 'password' => $pw]);
++        if (isset($r['error'])) nd_json($r, ($r['code'] ?? '') === 'sessions_not_revoked' ? 503 : 400);
++        $t = nd_user($target['id']); $t['must_change'] = true; nd_user_put($t); $t2 = nd_user($target['id']);
++        nd_audit('people.password_reset', $target['id'], $target['username'] . ' (other sessions ended)' . (!empty($r['warning']) ? ' [' . $r['warning'] . ']' : ''));
++        nd_json(['ok' => true, 'password' => $pw] + (empty($t2['must_change']) ? ['warning' => 'must_change_not_saved'] : []) + (!empty($r['warning']) ? ['warning_sessions' => $r['warning']] : []));
+     }
+     if ($action === 'people_active') {
+         if ($target['id'] === 'u1') nd_json(['error' => 'The first admin cannot be switched off.'], 400);
+@@ -420,7 +428,8 @@
+     if (!password_verify((string)($in['current'] ?? ''), (string)$me['hash'])) { nd_throttle_fail('pw', $ND_UID); nd_audit('auth.password_change_failed', $ND_UID, 'wrong current password'); nd_json(['error' => 'Your current password does not match.'], 400); }
+     nd_throttle_ok('pw', $ND_UID);
+     $r = nd_user_set_password($ND_UID, (string)($in['password'] ?? ''));
+-    nd_json(isset($r['error']) ? $r : ['ok' => true], isset($r['error']) ? 400 : 200);
++    if (!isset($r['error'])) nd_audit('auth.password_changed', $ND_UID, 'own password; other sessions ended');
++    nd_json($r, isset($r['error']) ? (($r['code'] ?? '') === 'sessions_not_revoked' ? 503 : 400) : 200);
+ }
+ 
+ if ($action === 'logout') { nd_session_end(); nd_json(['ok' => true]); }
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/desk.html release/nepse-combined-rc3-20261201-iso1/desk.html
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/desk.html	2026-12-01 12:07:35.607431895 +0000
++++ release/nepse-combined-rc3-20261201-iso1/desk.html	2026-12-01 13:00:55.866148209 +0000
+@@ -1050,7 +1050,7 @@
+ }
+ function todayStr(){return npt().date;}
+ function alertKind(rule){return /^buy/.test(rule)?'buy':/^sell/.test(rule)?'sell':'watch';}
+-const RULES={a_near:'Watch · approaching buy zone',a_zone:'Possible entry · zone touched',a_confirm:'Possible entry · 15M MSS with volume (legacy hint, not an engine BUY)',a_failed:'Watch · setup failed',a_stop:'Manage · stop hit',a_tp1:'Manage · TP1, sell 50%',a_tp2:'Manage · TP2, exit',a_mss_exit:'Manage · 1H bearish MSS, exit',bo_entry:'Possible entry · breakout (legacy rule, not an engine BUY)',bo_skip:'Watch · breakout skipped (gap)',bo_be:'Manage · move stop to break-even',bo_stop:'Manage · breakout stop',bo_target:'Manage · breakout target',bo_time:'Manage · 40-day time exit',bo_forming:'Watch · breakout forming',buy_zone:'Watch · entry-zone bounce (not a BUY signal)',buy_breakout:'Watch · breakout on volume (not a BUY signal)',watch_zone_bounce:'Watch · entry-zone bounce (not a BUY signal)',watch_breakout_volume:'Watch · breakout on volume (not a BUY signal)',buy_breakout_close:'Breakout close check',sell_tp1:'Fresh Sell · partial profit',sell_tp2:'Fresh Sell · exit at target 2',sell_zone:'Sell-zone alert',sell_failed_breakout:'Reduce risk · failed breakout',sell_sl_intraday:'Reduce risk · intraday break',sell_sl_close:'Exit · daily close below invalidation',entry_zone:'Watch · in entry zone',early_breakout:'Watch · early breakout',breakout_unconfirmed:'Watch · breakout without volume',breakdown:'Watch · near invalidation',moved_past_range:'Watch · moved past buy range',volume_spike:'Watch · volume spike',sell_sl_prevclose:'Exit · closed below invalidation yesterday',below_invalidation:'Watch · below invalidation'};
++const RULES={a_near:'Watch · approaching buy zone',a_zone:'Information · zone touched (legacy hint, not a BUY, no trade is tracked)',a_confirm:'Possible entry · 15M MSS with volume (legacy hint, not an engine BUY)',a_failed:'Watch · setup failed',a_stop:'Retired legacy alert · assumed trade, not your position',a_tp1:'Retired legacy alert · assumed trade, not your position',a_tp2:'Retired legacy alert · assumed trade, not your position',a_mss_exit:'Retired legacy alert · assumed trade, not your position',bo_entry:'Possible entry · breakout (legacy rule, not an engine BUY)',bo_skip:'Watch · breakout skipped (gap)',bo_be:'Retired legacy alert · assumed trade, not your position',bo_stop:'Retired legacy alert · assumed trade, not your position',bo_target:'Retired legacy alert · assumed trade, not your position',bo_time:'Retired legacy alert · assumed trade, not your position',bo_forming:'Watch · breakout forming',buy_zone:'Watch · entry-zone bounce (not a BUY signal)',buy_breakout:'Watch · breakout on volume (not a BUY signal)',watch_zone_bounce:'Watch · entry-zone bounce (not a BUY signal)',watch_breakout_volume:'Watch · breakout on volume (not a BUY signal)',buy_breakout_close:'Breakout close check',sell_tp1:'Fresh Sell · partial profit',sell_tp2:'Fresh Sell · exit at target 2',sell_zone:'Sell-zone alert',sell_failed_breakout:'Reduce risk · failed breakout',sell_sl_intraday:'Reduce risk · intraday break',sell_sl_close:'Exit · daily close below invalidation',entry_zone:'Watch · in entry zone',early_breakout:'Watch · early breakout',breakout_unconfirmed:'Watch · breakout without volume',breakdown:'Watch · near invalidation',moved_past_range:'Watch · moved past buy range',volume_spike:'Watch · volume spike',sell_sl_prevclose:'Exit · closed below invalidation yesterday',below_invalidation:'Watch · below invalidation'};
+ function alertCard(a){const k=alertKind(a.rule||'');const r=rows().find(x=>x.symbol===a.symbol);
+   return h('div',{class:'alert '+k},h('div',{class:'hrow'},h('span',{class:'t',text:(a.symbol||'')+' — '+(RULES[a.rule]||a.rule||'')}),h('span',{class:'muted num',style:'font-size:.8rem',text:(a.date||'')+(a.time?' '+a.time:'')})),
+     h('div',{class:'muted',style:'font-size:.85rem',text:'Price '+f1(a.ltp)+(a.sl!=null?' · SL '+f1(a.sl):'')+(r&&r.name?' · '+r.name:'')}));}
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/engine.php release/nepse-combined-rc3-20261201-iso1/engine.php
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/engine.php	2026-12-01 11:59:30.507370936 +0000
++++ release/nepse-combined-rc3-20261201-iso1/engine.php	2026-12-01 14:53:39.851736822 +0000
+@@ -72,12 +72,13 @@
+ }
+ 
+ /* ---------------- 1. Market regime (NEPSE index + breadth + volatility) ---------------- */
+-function nd_eng_regime($live = null) {
+-    $H = nd_history('NEPSE'); $D = nd_eng_completed_daily($H['1D'] ?? []);
++function nd_eng_regime($live = null, $now = null) {
++    $now = $now ?: new DateTime('now', new DateTimeZone('Asia/Kathmandu'));
++    $H = nd_history('NEPSE'); $D = nd_eng_completed_daily($H['1D'] ?? [], $now, false);   // provider index history: today's bar is never authoritative
+     if (count($D) < 220) return ['regime' => 'UNKNOWN', 'why' => ['NEPSE index history is not available right now.'], 'rules' => ND_REGIME_RULES['UNKNOWN']];
+     $c = array_column($D, 4); $n = count($c) - 1;
+     $e20 = nd_eng_ema($c, 20)[$n]; $e50 = nd_eng_ema($c, 50)[$n]; $e200 = nd_eng_ema($c, 200)[$n];
+-    $sd = nd_ext_struct(array_slice($D, -500)); $sw = nd_ext_struct(array_slice(nd_eng_weekly_auth($D, new DateTime('now', new DateTimeZone('Asia/Kathmandu'))), -260));
++    $sd = nd_ext_struct(array_slice($D, -500)); $sw = nd_ext_struct(array_slice(nd_eng_weekly_auth($D, $now), -260));
+     $atr = nd_eng_atr_pct($D); $hist = array_slice($atr, -250); sort($hist); $med = $hist[intdiv(count($hist), 2)] ?: 1; $volr = round($atr[$n] / $med, 2);
+     $adv = $dec = 0; foreach ((array)($live['pct'] ?? []) as $p) { if ($p > 0) $adv++; elseif ($p < 0) $dec++; }
+     $close = $c[$n]; $td = $sd['trend'] ?? '?'; $tw = $sw['trend'] ?? '?';
+@@ -114,7 +115,9 @@
+ /* ---------------- 3. One stock: state, score, reasons ---------------- */
+ function nd_eng_stock($sym, $row, $reg, $live, &$mem, $now) {
+     $f = fn($x) => $x === null ? '—' : rtrim(rtrim(number_format((float)$x, 2, '.', ''), '0'), '.');
+-    $OF = nd_daily_read($sym); $D = $OF ? $OF['b'] : nd_eng_completed_daily(nd_history($sym)['1D'] ?? [], $now);
++    $OF = nd_daily_read($sym);
++    if (!$OF) { $st = nd_daily_state($sym); if (in_array($st['state'], ['corrupt', 'quarantined'], true)) throw new RuntimeException('daily_history_' . $st['state'] . ':' . $st['why']); }   // RC3: a damaged or quarantined official history is NOT silently replaced by another source: no decision, reported loudly
++    $D = $OF ? nd_eng_completed_daily($OF['b'], $now, true) : nd_eng_completed_daily(nd_history($sym)['1D'] ?? [], $now, false);   // RC3: the completed-candle rule applies to the official history too (a bar dated today counts only after the close)
+     $out = ['symbol' => $sym, 'name' => $row['name'] ?? $sym, 'engine' => ND_ENGINE_VERSION, 'at' => $now->format('c')];
+     $for = []; $against = []; $chain = [];
+     if (count($D) < 60) return $out + ['state' => 'NO DATA', 'class' => 'NO DATA', 'score' => 0, 'why' => [], 'why_not' => ['Not enough daily history to analyse: no decision is made without data.'], 'lifecycle' => null, 'lifecycle_setup' => $mem[$sym]['lc_setup'] ?? null, 'lifecycle_note' => 'no active setup stage (NO DATA)', 'lifecycle_history' => nd_eng_lc_tail($mem[$sym]['lc_history'] ?? [])] + nd_eng_dq_na('no_data');
+@@ -250,7 +253,7 @@
+     $lists = nd_read('lists', []); $syms = array_values(array_unique(array_merge($lists['watch'] ?? [], $lists['close'] ?? [])));
+     $lv = nd_read('levels', ['rows' => []]); $by = []; foreach (($lv['rows'] ?? []) as $r) if (is_array($r) && is_string($r['symbol'] ?? null)) $by[$r['symbol']] = $r;   /* RC2: a levels row without a symbol is skipped (it used to raise a warning, KI-1) */
+     if ($live === null) $live = nd_live_prices($syms);
+-    $reg = nd_eng_regime($live);
++    $reg = nd_eng_regime($live, $now);
+     $mem = nd_read('engine_state', []); $res = []; $changes = [];
+     $errors = [];
+     foreach ($syms as $s) {
+@@ -730,9 +733,19 @@
+ /* ---------------- 0d. Completed daily candles only ----------------
+    The provider's daily feed and nd_history() add today's session so far as a daily bar. It is still forming until the close (the 15:05 mark leaves room for the final prints),
+    so it is not a completed candle: structure, EMAs and ATR are computed from completed days only. A bar dated after today cannot exist and is dropped too. */
+-function nd_eng_completed_daily($D, $now = null) {
++function nd_eng_completed_daily($D, $now = null, $official = false) {
+     $now = $now ?: new DateTime('now', new DateTimeZone('Asia/Kathmandu')); $today = $now->format('Y-m-d');
+-    $closed = nd_cal_session($now)['phase'] === 'post' && (int)$now->format('Hi') >= 1505;
++    if (!$official) {   // RC3 round 3: PROVIDER-supplied daily bars (nd_history) are never authoritative for today: only sessions before today count, whatever the time of day. Today's candle enters Daily/Weekly inputs only through the OFFICIAL upload.
++        while ($D && end($D)[0] >= $today) array_pop($D);
++        return $D;
++    }
++    $closed = nd_cal_session($now)['phase'] === 'post' && (int)$now->format('Hi') >= 1505;   // official history: a bar dated today still waits for the close
+     while ($D && (end($D)[0] > $today || (end($D)[0] === $today && !$closed))) array_pop($D);
+     return $D;
+ }
++/* The ONE source of completed Daily candles for decisions (stock, regime, position sizing and structure): the official history when it is readable, otherwise the provider history without today. $src reports which. */
++function nd_eng_daily_input($sym, $now = null, &$src = null) {
++    $OF = nd_daily_read($sym);
++    if ($OF) { $src = 'official'; return nd_eng_completed_daily($OF['b'], $now, true); }
++    $src = 'provider'; return nd_eng_completed_daily(nd_history($sym)['1D'] ?? [], $now, false);
++}
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/engine_pos.php release/nepse-combined-rc3-20261201-iso1/engine_pos.php
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/engine_pos.php	2026-11-30 00:00:00.000000000 +0000
++++ release/nepse-combined-rc3-20261201-iso1/engine_pos.php	2026-12-01 14:53:39.854129136 +0000
+@@ -215,7 +215,7 @@
+    drive each branch with a known structure instead of waiting for the market to produce one) */
+ function nd_pos_structure($sym, $p, $now) {
+     if (isset($GLOBALS['nd_test_structure'])) return ($GLOBALS['nd_test_structure'])($sym, $p, $now);
+-    $H = nd_history($sym); $dD = $H['1D'] ?? []; $d1 = (is_array($dD) && count($dD) >= 40) ? nd_ext_struct($dD) : null;
++    $H = nd_history($sym); $dD = nd_eng_daily_input($sym, $now); $d1 = (is_array($dD) && count($dD) >= 40) ? nd_ext_struct($dD) : null;
+     $wk = is_array($dD) ? nd_eng_weekly($dD) : []; $wS = (count($wk) >= 40) ? nd_ext_struct($wk) : null;
+     $x15 = null;
+     if (($B15 = $H['15M'] ?? null) && is_array($B15) && count($B15) >= 30) {
+@@ -337,7 +337,7 @@
+     $v20 = (float)($row['vol_avg20'] ?? 0); $liqPct = (float)($cfg['max_vol_pct'] ?? 2);
+     if ($v20 > 0) { $q4 = (int)floor($v20 * $liqPct / 100); if ($q4 < $qty) { $qty = $q4; $lim = 'liquidity (' . $liqPct . '% of the 20-day average volume)'; } }
+     // volatility: a wide-ATR stock gets a smaller position for the same risk
+-    $dB = nd_history($sym)['1D'] ?? []; $atrS = count($dB) > 20 ? nd_eng_atr_pct($dB) : null; $atr = $atrS ? end($atrS) : null;
++    $dB = nd_eng_daily_input($sym, $now); $atrS = count($dB) > 20 ? nd_eng_atr_pct($dB) : null; $atr = $atrS ? end($atrS) : null;
+     if ($atr !== null && $atr > 4) { $qty = (int)floor($qty * 0.75); $lim = 'volatility (ATR ' . round($atr, 1) . '% a day)'; }
+     $qty = max(0, $qty);
+     $amount = $qty * $entry; $fees = nd_fees('buy', $amount, 0, 0, $C);
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/index.php release/nepse-combined-rc3-20261201-iso1/index.php
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/index.php	2026-12-01 11:55:45.377093191 +0000
++++ release/nepse-combined-rc3-20261201-iso1/index.php	2026-12-01 14:26:04.552319945 +0000
+@@ -16,14 +16,14 @@
+     $pw = (string)($_POST['password'] ?? '');
+     if ($setup) {
+         if (($w = nd_throttle_wait('setup', 'setup')) > 0) $err = 'Too many wrong tries. Try again in ' . ceil($w / 60) . ' minutes.';
+-        elseif (!hash_equals(NEPSE_SETUP, (string)($_POST['code'] ?? ''))) { nd_throttle_fail('setup', 'setup'); $err = 'The setup code does not match. Find it in config.php (NEPSE_SETUP).'; }
++        elseif (!hash_equals(NEPSE_SETUP, (string)($_POST['code'] ?? ''))) { nd_throttle_fail('setup', 'setup'); if (nd_rate_allow('loginaudit', nd_client_id(), 20, 3600)) nd_audit('auth.setup_code_failed', '', 'source ' . substr(nd_client_id(), 0, 8)); $err = 'The setup code does not match. Find it in config.php (NEPSE_SETUP).'; }
+         elseif (strlen($pw) < 8) $err = 'Use at least 8 characters.';
+         elseif ($pw !== ($_POST['password2'] ?? '')) $err = 'The two passwords are different.';
+         else { nd_write('auth', ['hash' => password_hash($pw, PASSWORD_DEFAULT), 'set' => date('c')]); nd_users(); nd_session_start('u1'); header('Location: ./'); exit; }
+     } elseif ($change) {                                  // a person signing in on a password someone handed them
+         if (strlen($pw) < 8) $err = 'Use at least 8 characters.';
+         elseif ($pw !== ($_POST['password2'] ?? '')) $err = 'The two passwords are different.';
+-        else { nd_user_set_password($me['uid'], $pw); header('Location: ./'); exit; }
++        else { $rp = nd_user_set_password($me['uid'], $pw); if (isset($rp['error'])) $err = $rp['error']; else { header('Location: ./'); exit; } }
+     } else {
+         $login = trim((string)($_POST['username'] ?? ''));
+         if ($login === '') {                              // the single password this desk had before it had accounts
+@@ -32,7 +32,7 @@
+             else {
+                 $a = nd_read('auth');
+                 if (password_verify($pw, $a['hash'] ?? '')) { nd_throttle_ok('legacy', 'legacy'); nd_users(); nd_session_start('u1'); header('Location: ./'); exit; }
+-                nd_throttle_fail('legacy', 'legacy'); sleep(2); $err = 'Wrong password. Try again.';
++                nd_throttle_fail('legacy', 'legacy'); if (nd_rate_allow('loginaudit', nd_client_id(), 20, 3600)) nd_audit('auth.legacy_login_failed', '', 'source ' . substr(nd_client_id(), 0, 8)); sleep(2); $err = 'Wrong password. Try again.';
+             }
+         } else {
+             $r = nd_login($login, $pw);
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/lib.php release/nepse-combined-rc3-20261201-iso1/lib.php
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/lib.php	2026-12-01 11:55:55.265079213 +0000
++++ release/nepse-combined-rc3-20261201-iso1/lib.php	2026-12-01 15:40:34.482393224 +0000
+@@ -33,6 +33,7 @@
+ function nd_lock($key, $timeout = 10) {
+     $key = preg_replace('/[^A-Za-z0-9_.-]/', '_', (string)$key);
+     if (isset($GLOBALS['nd_locks'][$key])) return 're:' . $key;
++    if (nd_fault('lock_fail_' . $key)) return false;   // test hook (only when a test config defines ND_TEST_FAULTS)
+     $dir = NEPSE_DATA . '/.locks'; if (!is_dir($dir)) @mkdir($dir, 0750, true);
+     $h = @fopen("$dir/$key.lock", 'c');
+     if (!$h) { error_log("nd_lock: cannot open the lock $key"); return false; }
+@@ -52,6 +53,7 @@
+ 
+ function nd_write($name, $value) {
+     if (!preg_match('/^[a-z0-9_]+$/', $name)) return false;
++    if (nd_fault('write_fail_' . $name)) return false;   // test hook
+     if (function_exists('nd_public')) $value = nd_public($name, $value);
+     if (!is_dir(NEPSE_DATA) && !@mkdir(NEPSE_DATA, 0750, true) && !is_dir(NEPSE_DATA)) { error_log('nd_write: cannot create the data folder'); return false; }
+     $j = json_encode($value, JSON_UNESCAPED_UNICODE);
+@@ -86,20 +88,42 @@
+     return is_string($t) && $t !== '' && hash_equals(NEPSE_TOKEN, $t);
+ }
+ /* Was this request really HTTPS? Behind a reverse proxy PHP may see plain HTTP: X-Forwarded-Proto is honoured only when config.php lists the proxy's address in ND_TRUSTED_PROXIES. */
++function nd_ip_in_list($ip, $list) {   // exact address or CIDR (IPv4 and IPv6)
++    $bin = @inet_pton((string)$ip); if ($bin === false) return false;
++    foreach ((array)$list as $e) { $e = trim((string)$e); if ($e === '') continue;
++        if (strpos($e, '/') === false) { if (strcasecmp($e, (string)$ip) === 0 || @inet_pton($e) === $bin) return true; continue; }
++        [$net, $bits] = explode('/', $e, 2); $nb = @inet_pton($net); if ($nb === false || strlen($nb) !== strlen($bin) || !ctype_digit($bits)) continue;
++        $bits = (int)$bits; if ($bits > strlen($bin) * 8) continue; $full = intdiv($bits, 8); $rem = $bits % 8;
++        if (substr($bin, 0, $full) !== substr($nb, 0, $full)) continue;
++        if ($rem === 0 || ((ord($bin[$full]) ^ ord($nb[$full])) >> (8 - $rem)) === 0) return true; }
++    return false;
++}
++function nd_trusted_proxy($ra) { return defined('ND_TRUSTED_PROXIES') && nd_ip_in_list($ra, (array)ND_TRUSTED_PROXIES); }
+ function nd_is_https() {
+     if (!empty($_SERVER['HTTPS']) && strtolower((string)$_SERVER['HTTPS']) !== 'off') return true;
+     if ((int)($_SERVER['SERVER_PORT'] ?? 0) === 443) return true;
+-    $tp = defined('ND_TRUSTED_PROXIES') ? (array)ND_TRUSTED_PROXIES : [];
+-    return $tp && in_array($_SERVER['REMOTE_ADDR'] ?? '', $tp, true) && strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
++    return nd_trusted_proxy($_SERVER['REMOTE_ADDR'] ?? '') && strtolower((string)($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https';
++}
++/* RC3 (F1): who is the client? REMOTE_ADDR, unless that address is an explicitly configured trusted proxy (ND_TRUSTED_PROXIES). Then X-Forwarded-For is read RIGHT TO LEFT: each entry that is itself a trusted
++   proxy is skipped, and the first entry that is not is the client. A malformed entry, or a chain made only of trusted proxies, makes the header untrusted (REMOTE_ADDR is used). Nothing a client can write
++   to the LEFT of the chain, and nothing from an untrusted peer, is ever believed. Without ND_TRUSTED_PROXIES the behaviour is exactly the old one: REMOTE_ADDR. */
++function nd_client_ip() {
++    $ra = (string)($_SERVER['REMOTE_ADDR'] ?? 'cli'); if (!nd_trusted_proxy($ra)) return $ra;
++    $xff = (string)($_SERVER['HTTP_X_FORWARDED_FOR'] ?? ''); if ($xff === '' || strlen($xff) > 600) return $ra;
++    $chain = array_map('trim', explode(',', $xff));
++    for ($i = count($chain) - 1; $i >= 0; $i--) { $ip = $chain[$i]; if (!filter_var($ip, FILTER_VALIDATE_IP)) return $ra; if (!nd_ip_in_list($ip, (array)ND_TRUSTED_PROXIES)) return $ip; }
++    return $ra;
+ }
+ /* ---- RC2 (M1): throttling of every password path. Three independent counters, none of which can lock a person out for long:
+    pair  = this source + this account : 5 failures in 15 min -> 15 min wait   (the attacker's own address is the one that is blocked)
+    ip    = this source, any account   : 30 failures in 15 min -> 15 min wait
+    acct  = this account, any source   : 25 failures in 60 min -> 5 min wait   (a distributed guess slows down, but the owner is never locked out for more than 5 minutes)
+    A success clears the pair counter only. Sources are stored hashed. */
+-function nd_client_id() { return substr(hash('sha256', ($_SERVER['REMOTE_ADDR'] ?? 'cli') . '|' . (defined('NEPSE_SECRET') ? NEPSE_SECRET : '')), 0, 16); }
++function nd_client_id() { return substr(hash('sha256', nd_client_ip() . '|' . (defined('NEPSE_SECRET') ? NEPSE_SECRET : '')), 0, 16); }
+ function nd_throttle_keys($scope, $acct) { $c = nd_client_id(); $a = substr(hash('sha256', $scope . '|' . strtolower((string)$acct)), 0, 16);
+-    return ['pair' => ["p:$a:$c", 5, 900, 900], 'ip' => ["i:$scope:$c", 30, 900, 900], 'acct' => ["a:$a", 25, 3600, 300]]; }
++    $k = ['pair' => ["p:$a:$c", 5, 900, 900], 'ip' => ["i:$scope:$c", 30, 900, 900], 'acct' => ["a:$a", 25, 3600, 300]];
++    if (in_array($scope, ['tok', 'dkey'], true)) unset($k['acct']);   // RC3 (F10): a machine token / upload key has no owner to protect: only the guessing SOURCE is slowed, so nobody can lock the real caller out from elsewhere
++    return $k; }
+ function nd_throttle_wait($scope, $acct) {   // seconds the caller must wait (0 = go ahead)
+     $f = nd_read('throttle', []); $w = 0; $now = time();
+     foreach (nd_throttle_keys($scope, $acct) as [$k]) { $u = (int)($f[$k]['until'] ?? 0); if ($u > $now) $w = max($w, $u - $now); }
+@@ -118,8 +142,19 @@
+     nd_write('throttle', $f); nd_unlock($lk);
+ }
+ function nd_throttle_ok($scope, $acct) {
+-    $lk = nd_lock('throttle', 5); $f = nd_read('throttle', []); $k = nd_throttle_keys($scope, $acct)['pair'][0]; unset($f[$k]); nd_write('throttle', $f ?: new stdClass()); nd_unlock($lk);
++    $k = nd_throttle_keys($scope, $acct)['pair'][0]; $f = nd_read('throttle', []); if (!is_array($f) || !isset($f[$k])) return;   // nothing recorded for this source: no write (a good request costs no disk)
++    $lk = nd_lock('throttle', 5); $f = nd_read('throttle', []); unset($f[$k]); nd_write('throttle', $f ?: new stdClass()); nd_unlock($lk);
+ }
++/* RC3 (F10): failed update tokens and daily upload keys. Call BEFORE the check: returns normally when allowed, answers 429 (Retry-After) when this source is locked. $scope: 'tok' or 'dkey'.
++   nd_secret_fail() records a failure (throttle) and writes at most 10 audit lines per source per hour; the secret that was tried is NEVER logged. nd_secret_ok() clears this source's counter. */
++function nd_secret_gate($scope) {
++    if (($w = nd_throttle_wait($scope, $scope)) > 0) { http_response_code(429); header('Retry-After: ' . $w); header('Content-Type: application/json; charset=utf-8'); header('Cache-Control: no-store'); echo json_encode(['error' => 'too_many_failed_attempts', 'retry_after' => $w]); exit; }
++}
++function nd_secret_fail($scope) {
++    nd_throttle_fail($scope, $scope);
++    if (function_exists('nd_audit') && nd_rate_allow('secretaudit_' . $scope, nd_client_id(), 10, 3600)) nd_audit($scope === 'tok' ? 'auth.token_failed' : 'auth.daily_key_failed', '', 'source ' . substr(nd_client_id(), 0, 8));
++}
++function nd_secret_ok($scope) { nd_throttle_ok($scope, $scope); }
+ /* a small fixed-window rate limit for actions that cost something (mail, list edits): true = allowed (and counted), false = over the limit */
+ function nd_rate_allow($bucket, $who, $max, $windowSec) {
+     $lk = nd_lock('ratelimit', 5); $f = nd_read('ratelimit', []); if (!is_array($f)) $f = []; $now = time(); $k = substr(hash('sha256', $bucket . '|' . $who), 0, 16);
+@@ -129,17 +164,30 @@
+     nd_unlock($lk); return $ok;
+ }
+ /* ---- RC2: the data folder must not be served by the web server. Where it sits under the document root, a deny-all .htaccess is written into it (idempotent), and nd_data_exposure() reports the facts. ---- */
+-function nd_data_exposure() {
+-    $d = @realpath(NEPSE_DATA) ?: NEPSE_DATA; $r = @realpath($_SERVER['DOCUMENT_ROOT'] ?? '') ?: '';
++/* States (source can never PROVE protection: that needs a real HTTP request to the deployed server, a mandatory staging gate):
++   unknown                        no document root (command line)                        -> cannot say
++   outside_web_root               the data folder is not under this site's document root -> not served by this site
++   deny_file_present_unverified   inside the web root with a deny-all .htaccess          -> protected ONLY IF the server honours it (Apache/LiteSpeed AllowOverride): verify by HTTP
++   unprotected                    inside the web root with no deny file                  -> assume the files can be downloaded */
++function nd_data_exposure($dir = null, $docroot = null) {
++    $dir = $dir ?? NEPSE_DATA; $docroot = $docroot ?? ($_SERVER['DOCUMENT_ROOT'] ?? '');
++    $d = @realpath($dir) ?: $dir; $r = trim((string)$docroot) === '' ? '' : (@realpath((string)$docroot) ?: '');   // realpath('') is the CURRENT directory: an empty document root (command line) must stay unknown
+     $inside = $r !== '' && strpos($d . '/', rtrim($r, '/') . '/') === 0;
+-    $ht = is_file(NEPSE_DATA . '/.htaccess') && stripos((string)@file_get_contents(NEPSE_DATA . '/.htaccess'), 'denied') !== false;
+-    return ['data_dir_inside_web_root' => $r === '' ? null : $inside, 'deny_file_present' => $ht, 'document_root_known' => $r !== '', 'verdict' => $r === '' ? 'unknown (no document root: run from the web to know)' : (!$inside ? 'outside the web root' : ($ht ? 'inside the web root, protected by a deny-all .htaccess' : 'inside the web root and NOT protected'))];
+-}
+-function nd_data_guard() {
+-    static $done = false; if ($done) return; $done = true;
+-    if (!is_dir(NEPSE_DATA) || is_file(NEPSE_DATA . '/.htaccess')) return;
+-    $e = nd_data_exposure(); if ($e['data_dir_inside_web_root'] === false) return;   // outside the root (or unknown from the command line): nothing to add; a deny file is harmless, so write it anyway when unknown
+-    @file_put_contents(NEPSE_DATA . '/.htaccess', "# NEPSE Desk data: never served (written by lib.php, RC2)\nRequire all denied\n");
++    $ht = is_file($dir . '/.htaccess') && preg_match('/^\s*Require\s+all\s+denied\s*$/mi', (string)@file_get_contents($dir . '/.htaccess')) === 1;
++    $state = $r === '' ? 'unknown' : (!$inside ? 'outside_web_root' : ($ht ? 'deny_file_present_unverified' : 'unprotected'));
++    $verdict = ['unknown' => 'unknown (no document root: run from the web to know)', 'outside_web_root' => 'outside the web root',
++                'deny_file_present_unverified' => 'inside the web root; a deny-all .htaccess is present but its effect is NOT verified (fetch a data file by URL to prove it)',
++                'unprotected' => 'inside the web root and NOT protected'][$state];
++    return ['state' => $state, 'data_dir_inside_web_root' => $r === '' ? null : $inside, 'deny_file_present' => $ht, 'document_root_known' => $r !== '', 'verified_by_http' => false, 'verdict' => $verdict];
++}
++function nd_data_guard($dir = null, $docroot = null) {
++    static $done = false; if ($dir === null) { if ($done) return; $done = true; }
++    $dir = $dir ?? NEPSE_DATA;
++    if (!is_dir($dir) || is_file($dir . '/.htaccess')) return 'skipped';
++    $e = nd_data_exposure($dir, $docroot); if ($e['state'] === 'outside_web_root') return 'outside';   // unknown (command line) or inside: a deny file is harmless, write it
++    $ok = @file_put_contents($dir . '/.htaccess', "# NEPSE Desk data: never served (written by lib.php, RC3)\nRequire all denied\n");
++    if ($ok === false) { error_log('nd_data_guard: CANNOT write the deny-all .htaccess in the data folder; it may be downloadable by URL. Fix the permissions or move the data folder outside the web root.'); return 'write_failed'; }
++    return 'written';
+ }
+ 
+ function nd_json($data, $code = 200) {
+@@ -316,7 +364,7 @@
+     $out = [];
+     foreach ($j as $day) {
+         $e = array_values(array_filter($day['entries'] ?? [], fn($x) => stripos(json_encode($x), 'holding') === false && stripos(json_encode($x), 'TMS') === false));
+-        foreach ($e as &$x) unset($x['symbols']); unset($x);
++        foreach ($e as &$x) if (is_array($x)) unset($x['symbols']); unset($x);
+         if ($e) { $day['entries'] = $e; $out[] = $day; }
+     }
+     return $out;
+@@ -436,14 +484,135 @@
+ /* the rows of an incoming levels document -> [rows to store, rejected [symbol => reasons]]. A rejected row never replaces a stored one (the previous valid row stays; a new symbol is simply not added). */
+ function nd_levels_filter($incoming, $stored) {
+     $old = []; foreach ((array)$stored as $r) if (is_array($r) && isset($r['symbol'])) $old[$r['symbol']] = $r;
+-    $out = []; $rej = []; $seen = [];
++    $out = []; $rej = []; $seen = []; $acc = 0;
+     foreach ((array)$incoming as $r) {
+         $s = is_array($r) && is_string($r['symbol'] ?? null) ? $r['symbol'] : '(none)'; $w = nd_plan_check($r);
+         if (!$w && isset($seen[$s])) $w = ['duplicate_symbol'];
+         if ($w) { $rej[$s] = $w; if (isset($old[$s]) && !isset($seen[$s])) { $out[] = $old[$s]; $seen[$s] = 1; } continue; }
+-        $out[] = $r; $seen[$s] = 1;
++        $out[] = $r; $seen[$s] = 1; $acc++;
+     }
+-    return [$out, $rej];
++    return [$out, $rej, $acc];   // [rows to store, rejected [symbol => reasons], how many incoming rows were accepted]
++}
++/* RC3 (F9): schema checks for the shared documents that update.php and the administrator push can write. [clean value or null, reasons]. A document with ANY reason is not written; the caller is told which
++   file and why. Only structure and plausible ranges are checked (never a trading judgement). Reasons never contain the payload. */
++function nd_shared_validate($name, $v) {
++    $why = []; $sym = fn($x) => is_string($x) && preg_match('/^[A-Z0-9]{2,12}$/', $x); $day = fn($x) => is_string($x) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $x) && checkdate((int)substr($x, 5, 2), (int)substr($x, 8, 2), (int)substr($x, 0, 4));
++    $pos = fn($x) => is_numeric($x) && is_finite((float)$x) && (float)$x > 0;
++    if (!is_array($v)) return [null, ['not_an_object_or_list']];
++    if (strlen((string)json_encode($v)) > 6 * 1024 * 1024) return [null, ['too_large']];
++    switch ($name) {
++        case 'lists':
++            foreach (['watch', 'close'] as $k) { if (!isset($v[$k])) continue; if (!is_array($v[$k]) || count($v[$k]) > 200) { $why[] = "$k:not_a_list_or_over_200"; continue; } foreach ($v[$k] as $x) if (!$sym($x)) { $why[] = "$k:bad_symbol"; break; } }
++            if (isset($v['updated']) && (!is_string($v['updated']) || strtotime($v['updated']) === false)) $why[] = 'updated:bad_time';
++            if (isset($v['by']) && !is_string($v['by'])) $why[] = 'by:not_text';
++            break;
++        case 'breakouts':
++            if (isset($v['date']) && !$day($v['date'])) $why[] = 'date:bad';
++            foreach (['signals', 'recent'] as $k) { if (!isset($v[$k])) continue; if (!is_array($v[$k]) || count($v[$k]) > 200) { $why[] = "$k:not_a_list_or_over_200"; continue; }
++                foreach ($v[$k] as $i => $x) { if (!is_array($x) || !$sym($x['symbol'] ?? null) || !in_array($x['tier'] ?? null, ['A', 'A+', 'B'], true)) { $why[] = "$k.$i:bad_row"; break; }
++                    foreach (['close', 'base_high', 'entry_max', 'stop', 'be_at', 'target'] as $f) if (isset($x[$f]) && !$pos($x[$f])) { $why[] = "$k.$i:bad_$f"; break 2; }
++                    if (isset($x['stop'], $x['entry_max']) && (float)$x['stop'] >= (float)$x['entry_max']) { $why[] = "$k.$i:stop_not_below_entry"; break; }
++                    if (isset($x['target'], $x['entry_max']) && (float)$x['target'] <= (float)$x['entry_max']) { $why[] = "$k.$i:target_not_above_entry"; break; } } }
++            if (isset($v['watch'])) { if (!is_array($v['watch']) || count($v['watch']) > 1500) $why[] = 'watch:not_a_map_or_over_1500'; else foreach ($v['watch'] as $k => $w) if (!$sym($k) || !is_array($w) || (isset($w['bh']) && !$pos($w['bh'])) || (isset($w['v20']) && !$pos($w['v20']))) { $why[] = 'watch:bad_row'; break; } }
++            break;
++        case 'config':
++            if (isset($v['alert_emails'])) { if (!is_array($v['alert_emails']) || count($v['alert_emails']) > 10) $why[] = 'alert_emails:not_a_list_or_over_10'; else foreach ($v['alert_emails'] as $e) if (!is_string($e) || !filter_var($e, FILTER_VALIDATE_EMAIL)) { $why[] = 'alert_emails:bad_address'; break; } }
++            break;
++        case 'prices':
++            if (isset($v['rows'])) { if (!is_array($v['rows'])) $why[] = 'rows:not_a_list'; else foreach ($v['rows'] as $r) if (!is_array($r) || !$sym($r['symbol'] ?? null) || !$day((string)($r['date'] ?? '')) || !$pos($r['close'] ?? null)) { $why[] = 'rows:bad_row'; break; } }
++            break;
++        case 'smc':
++            foreach ($v as $k => $x) { if (!$sym($k) || !is_array($x)) { $why[] = 'bad_symbol_or_document'; break; } if (strlen((string)json_encode($x)) > 300 * 1024) { $why[] = "$k:document_over_300KB"; break; } }
++            break;
++        case 'alerts':
++            if (isset($v['sent'])) { if (!is_array($v['sent']) || count($v['sent']) > 500) $why[] = 'sent:not_a_list_or_over_500'; else foreach ($v['sent'] as $a) if (!is_array($a) || !$day($a['date'] ?? null) || !$sym($a['symbol'] ?? null) || !is_string($a['rule'] ?? null) || !preg_match('/^[a-z0-9_]{2,40}$/', $a['rule'])) { $why[] = 'sent:bad_record'; break; } }
++            break;
++    }
++    return [$why ? null : $v, $why];
++}
++/* ---- RC3 blocker 3: strict input checks and verified writes for update.php ---- */
++/* true only when the write succeeded AND the stored document reads back identical to what was meant to be stored */
++function nd_write_verified($name, $value) {
++    if (!nd_write($name, $value)) return false;
++    $want = json_encode(json_decode(json_encode(function_exists('nd_public') ? nd_public($name, $value) : $value, JSON_UNESCAPED_UNICODE), true));
++    return $want === json_encode(nd_read($name, null));
++}
++/* one stock's entry of the breakout seed (bars.json): up to 60 [date,o,h,l,c,v] rows with real, strictly increasing dates (none in the future), finite numbers, consistent OHLC (volume may be 0 here), positive e50/e100, n integer, sec short text. Returns reasons ([] = valid). */
++function nd_bars_seed_check($sym, $X) {
++    $why = [];
++    if (!is_string($sym) || !preg_match('/^[A-Z0-9]{2,12}$/', $sym)) return ['bad_symbol'];
++    if (!is_array($X) || !isset($X['b'], $X['e50'], $X['e100']) || !is_array($X['b'])) return ['bad_entry'];
++    if (!array_is_list($X['b']) || count($X['b']) > 60) return ['bars_not_a_list_or_over_60'];
++    $today = (new DateTime('now', new DateTimeZone('Asia/Kathmandu')))->format('Y-m-d'); $prev = null;
++    foreach ($X['b'] as $i => $r) {
++        if (!is_array($r) || !array_is_list($r) || count($r) !== 6) return ["bar$i:bad_row"];
++        if (!is_string($r[0]) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $r[0], $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) return ["bar$i:bad_date"];
++        if ($r[0] > $today) return ["bar$i:future_date"];
++        for ($k = 1; $k <= 5; $k++) if ((!is_int($r[$k]) && !is_float($r[$k])) || !is_finite((float)$r[$k])) return ["bar$i:bad_number"];
++        if ($r[5] < 0) return ["bar$i:negative_volume"];
++        if (($bad = nd_bar_check($r[1], $r[2], $r[3], $r[4], $r[5], false)) !== null) return ["bar$i:$bad"];
++        if ($prev !== null && $r[0] <= $prev) return ["bar$i:" . ($r[0] === $prev ? 'duplicate_date' : 'out_of_order')];
++        $prev = $r[0];
++    }
++    foreach (['e50', 'e100'] as $k) if ((!is_int($X[$k]) && !is_float($X[$k])) || !is_finite((float)$X[$k]) || $X[$k] <= 0) $why[] = "$k:bad";
++    if (isset($X['n']) && (!is_int($X['n']) || $X['n'] < 0 || $X['n'] > 100000)) $why[] = 'n:bad';
++    if (isset($X['sec']) && (!is_string($X['sec']) || mb_strlen($X['sec']) > 40)) $why[] = 'sec:bad';
++    return $why;
++}
++/* one journal entry {date?, entry}: a real calendar date (not in the future, not older than 3 years), entry text 1..2000 characters without control characters; nothing else is accepted. [clean|null, reasons] */
++function nd_journal_entry_check($e) {
++    if (!is_array($e)) return [null, ['not_an_object']];
++    $why = []; foreach (array_keys($e) as $k) if (!in_array($k, ['date', 'entry'], true)) { $why[] = 'unknown_field:' . mb_substr((string)$k, 0, 20); break; }
++    $today = (new DateTime('now', new DateTimeZone('Asia/Kathmandu')))->format('Y-m-d'); $date = $e['date'] ?? $today;
++    if (!is_string($date) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) $why[] = 'date:not_a_real_date';
++    elseif ($date > $today) $why[] = 'date:in_the_future';
++    elseif ($date < date('Y-m-d', strtotime($today . ' -3 years'))) $why[] = 'date:older_than_3_years';
++    $en = $e['entry'] ?? null; $clean = [];
++    $text = function ($t, $max) { return is_string($t) && trim($t) !== '' && mb_strlen($t) <= $max && !preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', $t); };
++    if (is_string($en)) $en = ['kind' => 'note', 'text' => $en];   // a plain sentence is a note
++    if (!is_array($en) || array_is_list($en) && $en) $why[] = 'entry:not_an_object';
++    else {   // the desk renders exactly these fields (desk.html renderJournal); nothing else is stored
++        foreach (array_keys($en) as $k) if (!in_array($k, ['kind', 'text', 'signals_issued', 'closes', 'stale'], true)) { $why[] = 'entry.unknown_field:' . mb_substr((string)$k, 0, 20); break; }
++        if (isset($en['kind'])) { if (is_string($en['kind']) && preg_match('/^[a-z_]{1,30}$/', $en['kind'])) $clean['kind'] = $en['kind']; else $why[] = 'entry.kind:bad'; }
++        if (isset($en['text'])) { if ($text($en['text'], 2000)) $clean['text'] = trim($en['text']); else $why[] = 'entry.text:empty_over_2000_or_control_characters'; }
++        if (isset($en['signals_issued'])) {
++            $ok = is_array($en['signals_issued']) && array_is_list($en['signals_issued']) && count($en['signals_issued']) <= 100;
++            if ($ok) foreach ($en['signals_issued'] as $x) if (!(is_string($x) && mb_strlen($x) <= 60 && !preg_match('/[\x00-\x1F\x7F]/', $x)) && !(is_array($x) && isset($x['symbol'], $x['rule']) && is_string($x['symbol']) && preg_match('/^[A-Z0-9]{2,12}$/', $x['symbol']) && is_string($x['rule']) && preg_match('/^[a-z0-9_]{2,40}$/', $x['rule']) && count($x) === 2)) { $ok = false; break; }
++            if ($ok) $clean['signals_issued'] = $en['signals_issued']; else $why[] = 'entry.signals_issued:bad';
++        }
++        if (isset($en['closes'])) {
++            $ok = is_array($en['closes']) && count($en['closes']) <= 500;
++            if ($ok) foreach ($en['closes'] as $k => $v) if (!is_string($k) || !preg_match('/^[A-Z0-9]{2,12}$/', $k) || !(is_int($v) || is_float($v)) || !is_finite((float)$v) || $v <= 0) { $ok = false; break; }
++            if ($ok) $clean['closes'] = $en['closes']; else $why[] = 'entry.closes:bad';
++        }
++        if (isset($en['stale'])) {
++            $ok = is_array($en['stale']) && array_is_list($en['stale']) && count($en['stale']) <= 500;
++            if ($ok) foreach ($en['stale'] as $x) if (!is_string($x) || !preg_match('/^[A-Z0-9]{2,12}$/', $x)) { $ok = false; break; }
++            if ($ok) $clean['stale'] = $en['stale']; else $why[] = 'entry.stale:bad';
++        }
++        if (!$clean && !$why) $why[] = 'entry:empty';
++    }
++    return $why ? [null, $why] : [['date' => $date, 'entry' => $clean], []];
++}
++/* the extra top-level keys update.php may set on levels.json (everything else, and 'rows', is refused). [clean|null, reasons] */
++function nd_levels_meta_check($m) {
++    if (!is_array($m)) return [null, ['not_an_object']];
++    $why = []; $out = [];
++    foreach ($m as $k => $v) {
++        switch ($k) {
++            case 'as_of': if (is_string($v) && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $v, $d) && checkdate((int)$d[2], (int)$d[3], (int)$d[1])) $out[$k] = $v; else $why[] = 'as_of:not_a_real_date'; break;
++            case 'generated': if (is_string($v) && mb_strlen($v) <= 40) $out[$k] = $v; else $why[] = 'generated:bad'; break;
++            case 'sources': if (is_string($v) && mb_strlen($v) <= 4000) $out[$k] = $v; else $why[] = 'sources:bad'; break;
++            case 'risk_per_trade_npr': if ((is_int($v) || is_float($v)) && is_finite((float)$v) && $v >= 1 && $v <= 10000000) $out[$k] = $v; else $why[] = 'risk_per_trade_npr:bad'; break;
++            case 'market':
++                if (!is_array($v) || count($v) > 30 || (isset($v['ok']) && !is_bool($v['ok']))) { $why[] = 'market:bad'; break; }
++                foreach ($v as $mk => $mv) if (!is_string($mk) || !(is_bool($mv) || is_string($mv) && mb_strlen($mv) <= 200 || (is_int($mv) || is_float($mv)) && is_finite((float)$mv))) { $why[] = 'market:bad_value'; break 2; }
++                $out[$k] = $v; break;
++            case 'breakouts': [$bo, $bw] = nd_shared_validate('breakouts', $v); if ($bw) $why[] = 'breakouts:' . implode('/', array_slice($bw, 0, 2)); else $out[$k] = $bo; break;
++            default: $why[] = 'unknown_key:' . mb_substr(preg_replace('/[^\w.-]/', '?', (string)$k), 0, 30);
++        }
++    }
++    return $why ? [null, $why] : [$out, []];
+ }
+ function nd_levels_audit($action, $detail) { if (function_exists('nd_audit')) nd_audit($action, '', mb_substr((string)$detail, 0, 280)); }   // reasons and symbols only: never a token, never a row
+ 
+@@ -552,9 +721,11 @@
+ 
+ /* ---- send one email and log the result (data/mail_log.json, last 300 sends) so a failed send is visible ---- */
+ function nd_mail($to, $subject, $text, $from) {
+-    $ok = @mail($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $text,
++    // RC3: ND_MAIL_DISABLE=true (staging): no mail() call at all; the answer is false (never "sent") and the log row says why
++    $off = nd_mail_disabled();
++    $ok = $off ? false : nd_mail_deliver($to, '=?UTF-8?B?' . base64_encode($subject) . '?=', $text,
+         "From: NEPSE Desk <$from>\r\nContent-Type: text/plain; charset=UTF-8\r\n");
+-    $err = $ok ? '' : (string)((error_get_last() ?? [])['message'] ?? 'mail() returned false');
++    $err = $off ? 'disabled (ND_MAIL_DISABLE)' : ($ok ? '' : (string)((error_get_last() ?? [])['message'] ?? 'mail() returned false'));
+     $lk = nd_lock('mail_log', 5);      // the send itself is already done: only the short log update is locked
+     $log = nd_read('mail_log', []); if (!is_array($log)) $log = [];
+     $log[] = ['at' => date('c'), 'to' => $to, 'subject' => mb_substr($subject, 0, 120), 'ok' => $ok, 'error' => $err];
+@@ -666,8 +837,6 @@
+     curl_multi_close($mh);
+     return $out;
+ }
+-/* ---- official daily candles per stock (data/daily/<SYM>.json {b:[[date,o,h,l,c,v],...]}): seeded from NEPSE Alpha through
+-   your signed-in browser (api.php push {daily}), then the close job appends the official LatestMarket candle every day. ---- */
+ /* ---- ShareSansar "Today Share Price": official NEPSE open/high/low/close/volume per stock (public page, server-readable).
+    Used as the source of each day's official candle and to cross-check Merolagani. Cached 5 minutes in data/ss_today.json. ---- */
+ function nd_ss_today($maxAge = 300) {
+@@ -695,34 +864,110 @@
+     return $out;
+ }
+ 
+-function nd_daily_read($sym) {
+-    $f = NEPSE_DATA . '/daily/' . $sym . '.json'; if (!is_file($f)) return null;
+-    $j = json_decode((string)file_get_contents($f), true); return (is_array($j) && !empty($j['b'])) ? $j : null;
++
++/* ---- official daily candles per stock (data/daily/<SYM>.json {b:[[date,o,h,l,c,v],...], provisional:{date:source}}): seeded from NEPSE Alpha through your signed-in browser
++   (api.php push {daily}); the close job stores the day's candle only when ShareSansar confirmed it, in a SEPARATE provisional file (nd_daily_append_bar): it never enters this history until an official upload.
++
++   RC2 (H2) validation + RC3 (F4/F5/F6/F7/F13) integrity. A dataset is REJECTED (nothing written, stored history untouched, reasons logged) when any of these holds:
++     malformed_rows | conflicting_duplicate | out_of_order | too_short | gap_over_8_sessions (more than 8 consecutive missing TRADING sessions by the NEPSE calendar; holidays and known closures are not missing sessions)
++     history_shrinks (fewer bars or an earlier last date than stored) | contradicts_existing (a price differs by more than 0.5% from a stored bar, except a bar the scanner stored provisionally)
++     existing_history_corrupt (the stored file is unreadable/invalid: an integrity problem, never "no history"; only an administrator revision may replace it)
++     revision_shrinks_needs_confirm_shrink (a revision that would shrink stored history needs confirm_shrink=true in addition to revision=true)
++   Every write: lock -> validate -> byte backup (data/daily/.bak, newest 5) -> atomic write -> EXACT read-back (sha256 of the stored bars equals the validated bars) -> on any mismatch the previous
++   file is restored from the backup and the restore is verified; if the restore itself fails the symbol is QUARANTINED (data/daily_integrity.json): nd_daily_read() returns null for it, so the
++   engine never uses it, and a CRITICAL line goes to the error log, the audit log and the diagnostics until an administrator revision replaces it. ---- */
++const ND_DAILY_MIN_BARS = 20;
++const ND_DAILY_MAX_MISSING_SESSIONS = 8;
++/* test hook: exists only when a TEST config defines ND_TEST_FAULTS=true (never in a real config.php). Faults come from $GLOBALS['nd_faults'] (in-process tests) or from data/.test_faults.json (a JSON list of names, for HTTP tests). */
++function nd_fault($name) {
++    if (!defined('ND_TEST_FAULTS') || ND_TEST_FAULTS !== true) return false;
++    if (!empty($GLOBALS['nd_faults'][$name])) return true;
++    $f = NEPSE_DATA . '/.test_faults.json'; if (!is_file($f)) return false;
++    $l = json_decode((string)@file_get_contents($f), true); return is_array($l) && in_array($name, $l, true);
++}
++function nd_daily_path($sym) { return NEPSE_DATA . '/daily/' . $sym . '.json'; }
++/* RC3 blocker 1: the quarantine map. nd_daily_integrity_raw() is the persisted map, or NULL when the file exists but cannot be read (then NOTHING can be trusted: every symbol counts as quarantined and the map is never overwritten blindly). */
++function nd_daily_integrity_raw() {
++    $f = NEPSE_DATA . '/daily_integrity.json'; if (!is_file($f)) return [];
++    $j = json_decode((string)@file_get_contents($f), true); return is_array($j) ? $j : null;
++}
++function nd_daily_integrity() { $m = nd_daily_integrity_raw(); if ($m === null) $m = ['__all__' => ['at' => date('c'), 'reason' => 'integrity_map_unreadable']]; return array_merge($m, (array)($GLOBALS['nd_daily_q_mem'] ?? [])); }
++/* Quarantine a symbol. Returns TRUE only when the mark was written under the lock AND read back. On any failure (lock, write, unreadable map) it returns FALSE, never claims success, and this process still stops using the history at once (in-memory mark). */
++function nd_daily_integrity_set($sym, $why) {
++    $GLOBALS['nd_daily_q_mem'][$sym] = ['at' => date('c'), 'reason' => $why, 'persisted' => false];
++    $ok = false; $lk = nd_lock('daily_integrity', 5);
++    if ($lk) { try { $m = nd_daily_integrity_raw();
++        if ($m !== null) { $m[$sym] = ['at' => date('c'), 'reason' => $why]; $ok = nd_write('daily_integrity', $m) && isset((nd_daily_integrity_raw() ?? [])[$sym]); }
++    } finally { nd_unlock($lk); } }
++    if ($ok) unset($GLOBALS['nd_daily_q_mem'][$sym]);
++    error_log("CRITICAL nd_daily: integrity failure for $sym ($why): the history is quarantined" . ($ok ? '' : ' IN MEMORY ONLY: the quarantine could NOT be persisted') . ' and will not be used until an administrator revision replaces it');
++    if (function_exists('nd_audit')) nd_audit('data.daily_integrity_failure', '', "$sym: $why" . ($ok ? '' : ' (quarantine NOT persisted)'));
++    return $ok;
+ }
+-function nd_daily_write($sym, $B) {
++/* Lift a quarantine. TRUE only when $sym is verified not quarantined afterwards. The map is read INSIDE the lock; a lock, write or read failure returns FALSE and leaves the quarantine in force. */
++function nd_daily_integrity_clear($sym) {
++    $lk = nd_lock('daily_integrity', 5); if (!$lk) return false;
++    try { $m = nd_daily_integrity_raw(); if ($m === null) return false;
++        if (isset($m[$sym])) { unset($m[$sym]); if (!nd_write('daily_integrity', $m ?: new stdClass())) return false; $v = nd_daily_integrity_raw(); if ($v === null || isset($v[$sym])) return false; }
++        unset($GLOBALS['nd_daily_q_mem'][$sym]); return true;
++    } finally { nd_unlock($lk); }
++}
++/* Every stored bar is checked, not only the first and last: a list of exactly-six-field rows, a real calendar date no later than today, strictly increasing dates (no duplicate, no reorder), finite numeric OHLCV, and
++   OHLC consistency (nd_bar_check: positive prices, high >= low, open/close inside the range, volume > 0). Returns '' or the first problem found. */
++/* today's date in Nepal. Production always uses the real clock; ONLY a test config that defines ND_TEST_FAULTS may inject a date ($GLOBALS['nd_test_today']). No future tolerance exists. */
++function nd_today_ymd() {
++    if (defined('ND_TEST_FAULTS') && ND_TEST_FAULTS === true && !empty($GLOBALS['nd_test_today']) && preg_match('/^\d{4}-\d{2}-\d{2}$/', $GLOBALS['nd_test_today'])) return $GLOBALS['nd_test_today'];
++    return (new DateTime('now', new DateTimeZone('Asia/Kathmandu')))->format('Y-m-d');
++}
++function nd_daily_check_rows($b, $todayYmd = null) {
++    if (!function_exists('nd_bar_check')) return 'validator_unavailable';
++    if (!is_array($b) || !$b || !array_is_list($b)) return 'bars_not_a_list';
++    $today = $todayYmd ?: nd_today_ymd(); $prev = null;
++    foreach ($b as $i => $r) {
++        if (!is_array($r) || !array_is_list($r) || count($r) !== 6) return "bad_row:$i";
++        $d = $r[0];
++        if (!is_string($d) || !preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $d, $m) || !checkdate((int)$m[2], (int)$m[3], (int)$m[1])) return "bad_date:$i";
++        if ($d > $today) return "future_date:$i";
++        for ($k = 1; $k <= 5; $k++) if ((!is_int($r[$k]) && !is_float($r[$k])) || !is_finite((float)$r[$k])) return "bad_number:$i";
++        $bad = nd_bar_check($r[1], $r[2], $r[3], $r[4], $r[5], true); if ($bad !== null) return "inconsistent_ohlcv:$i:$bad";
++        if ($prev !== null) { if ($d === $prev) return "duplicate_date:$d"; if ($d < $prev) return "out_of_order:$d"; }
++        $prev = $d;
++    }
++    return '';
++}
++function nd_daily_state($sym, $ignoreQuarantine = false) {   // ['state' => absent|ok|corrupt|quarantined, 'doc' => array|null, 'why' => string]
++    if (!is_string($sym) || !preg_match('/^[A-Z0-9]{2,12}$/', $sym)) return ['state' => 'corrupt', 'doc' => null, 'why' => 'bad_symbol'];
++    if (!$ignoreQuarantine) { $q = nd_daily_integrity(); if (isset($q[$sym]) || isset($q['__all__'])) return ['state' => 'quarantined', 'doc' => null, 'why' => 'quarantined_after_integrity_failure']; }
++    $f = nd_daily_path($sym); if (!is_file($f)) return ['state' => 'absent', 'doc' => null, 'why' => ''];
++    $raw = @file_get_contents($f); if ($raw === false || $raw === '') return ['state' => 'corrupt', 'doc' => null, 'why' => 'unreadable_or_empty'];
++    $j = json_decode($raw, true); if (!is_array($j) || empty($j['b']) || !is_array($j['b'])) return ['state' => 'corrupt', 'doc' => null, 'why' => 'invalid_json_or_no_bars'];
++    if (isset($j['symbol']) && $j['symbol'] !== $sym) return ['state' => 'corrupt', 'doc' => null, 'why' => 'symbol_mismatch'];
++    $bad = nd_daily_check_rows($j['b']); if ($bad !== '') return ['state' => 'corrupt', 'doc' => null, 'why' => $bad];
++    return ['state' => 'ok', 'doc' => $j, 'why' => ''];
++}
++function nd_daily_read($sym) {   // the stored COMPLETED history, or null when absent, corrupt or quarantined (never a partial or doubtful history). A bar an older version marked provisional is never returned.
++    $s = nd_daily_state($sym);
++    if ($s['state'] === 'ok') { $d = $s['doc']; $pv = (array)($d['provisional'] ?? []); if ($pv) { $d['b'] = array_values(array_filter($d['b'], fn($r) => !isset($pv[$r[0]]))); if (!$d['b']) return null; } return $d; }
++    static $told = []; if ($s['state'] !== 'absent' && !isset($told[$sym])) { $told[$sym] = 1; error_log("nd_daily_read: $sym history not used ({$s['state']}: {$s['why']})"); }
++    return null;
++}
++function nd_daily_write($sym, $B, $prov = null) {
+     if (!preg_match('/^[A-Z0-9]{2,12}$/', $sym)) return false;
+-    if (!is_dir(NEPSE_DATA . '/daily')) mkdir(NEPSE_DATA . '/daily', 0750, true);
++    if (!is_dir(NEPSE_DATA . '/daily') && !@mkdir(NEPSE_DATA . '/daily', 0750, true) && !is_dir(NEPSE_DATA . '/daily')) return false;
+     $K = []; foreach ($B as $x) $K[$x[0]] = $x; ksort($K);
+-    return nd_atomic_put(NEPSE_DATA . '/daily/' . $sym . '.json', json_encode(['symbol' => $sym, 'updated' => date('c'),
+-        'source' => 'official NEPSE daily candles (NEPSE Alpha seed + LatestMarket close)', 'b' => array_values($K)]));
++    $doc = ['symbol' => $sym, 'updated' => date('c'), 'source' => 'official NEPSE daily candles (NEPSE Alpha seed + ShareSansar-confirmed close)', 'b' => array_values($K)];
++    if (is_array($prov) && $prov) $doc['provisional'] = $prov;
++    return nd_atomic_put(nd_daily_path($sym), json_encode($doc));
++}
++/* missing TRADING sessions between two bar dates, by the NEPSE calendar (weekends, listed holidays and known closures are not sessions; an unexplained gap counts as a session: the conservative reading) */
++function nd_daily_missing_sessions($d1, $d2) {
++    $n = 0; $t = strtotime($d1 . ' 12:00:00 UTC') + 86400; $e = strtotime($d2 . ' 12:00:00 UTC');
++    if (!function_exists('nd_cal_is_trading')) return (int)floor((($e - $t) / 86400 + 1) * 5 / 7);
++    for ($i = 0; $t < $e && $i < 400; $t += 86400, $i++) if (nd_cal_is_trading(gmdate('Y-m-d', $t), 'open')) $n++;
++    return $n;
+ }
+-
+-/* ---- RC2 (H2): daily-history ingestion. A daily upload used to REPLACE a stock's whole official history after only checking the date text and volume. Now every dataset is validated first,
+-   compared with the history already stored, and written only when it is safe; the previous file is kept as a numbered backup (data/daily/.bak/, last 5) so any write is recoverable.
+-   A dataset is REJECTED (nothing written, the stored history untouched, the reasons logged) when any of these holds:
+-     malformed_rows        a row is not [date,o,h,l,c,v], has a non-calendar or future date, or fails the same bar rules as every other feed (nd_bar_check: positive finite prices, high>=low, open/close inside the range)
+-     conflicting_duplicate the same date appears twice with different numbers (an identical repeat is collapsed and counted)
+-     out_of_order          dates are not strictly ascending in the upload
+-     too_short             fewer than ND_DAILY_MIN_BARS valid bars
+-     history_shrinks       fewer bars than stored (more than 5% and more than 2 bars fewer), or it ends before the stored history ends
+-     gap_over_12_days      two consecutive bars more than 12 calendar days apart inside the last 250 bars (longest real NEPSE closures are about a week)
+-     contradicts_existing  an overlapping date whose open/high/low/close differs from the stored bar by more than 0.5%
+-   A bar with no volume is a day without trades: dropped and counted, not a rejection (same rule as nd_history_build).
+-   SAFE CORRECTION PROCEDURE: a genuine revision of old data (a bonus/right adjustment, a provider fix) is an admin action: upload with {"revision": true} next to "daily". It skips ONLY the shrink-end and contradiction
+-   checks (never the row-validity, duplicate, order, length or gap checks), the old file is backed up first, and the action is written to the audit log. */
+-const ND_DAILY_MIN_BARS = 20;
+-function nd_daily_validate($sym, $rows, $existing = null, $revision = false, $todayYmd = null) {
+-    $why = []; $st = ['received' => is_array($rows) ? count($rows) : 0, 'no_trades_dropped' => 0, 'identical_duplicates' => 0, 'invalid' => 0, 'valid' => 0];
++function nd_daily_validate($sym, $rows, $existing = null, $revision = false, $todayYmd = null, $provisional = [], $confirmShrink = false) {
++    $why = []; $st = ['received' => is_array($rows) ? count($rows) : 0, 'no_trades_dropped' => 0, 'identical_duplicates' => 0, 'invalid' => 0, 'valid' => 0, 'max_missing_sessions' => 0];
+     if (!is_array($rows)) return ['ok' => false, 'reasons' => ['malformed_rows'], 'bars' => [], 'stats' => $st];
+     $today = $todayYmd ?: (new DateTime('now', new DateTimeZone('Asia/Kathmandu')))->format('Y-m-d');
+     $B = []; $seen = []; $prev = null; $ooo = false; $conf = false;
+@@ -733,7 +978,7 @@
+         if ($bad === 'no_volume') { $st['no_trades_dropped']++; continue; }
+         if ($bad !== null) { $st['invalid']++; continue; }
+         $row = [$d, round((float)$x[1], 2), round((float)$x[2], 2), round((float)$x[3], 2), round((float)$x[4], 2), (int)round((float)$x[5])];
+-        if (isset($seen[$d])) { if ($seen[$d] !== $row) $conf = true; else $st['identical_duplicates']++; continue; }
++        if (isset($seen[$d])) { if ($seen[$d] !== $row) $conf = true; else $st['identical_duplicates']++; continue; }   // a later copy of an earlier date never changes the order check
+         if ($prev !== null && $d < $prev) $ooo = true;
+         $prev = $d; $seen[$d] = $row; $B[] = $row;
+     }
+@@ -742,48 +987,123 @@
+     if ($conf) $why[] = 'conflicting_duplicate';
+     if ($ooo) $why[] = 'out_of_order';
+     if (count($B) < ND_DAILY_MIN_BARS) $why[] = 'too_short:' . count($B);
+-    $tail = array_slice($B, -250); for ($i = 1; $i < count($tail); $i++) if ((strtotime($tail[$i][0]) - strtotime($tail[$i - 1][0])) / 86400 > 12) { $why[] = 'gap_over_12_days:' . $tail[$i - 1][0]; break; }
++    if (!$ooo) { $tail = array_slice($B, -250); for ($i = 1; $i < count($tail); $i++) {      // RC3 (F7): sessions by the NEPSE calendar, not calendar days (Dashain/Tihar and gazetted closures are not "missing")
++        if ((strtotime($tail[$i][0]) - strtotime($tail[$i - 1][0])) / 86400 < 2) continue;
++        $m = nd_daily_missing_sessions($tail[$i - 1][0], $tail[$i][0]); $st['max_missing_sessions'] = max($st['max_missing_sessions'], $m);
++        if ($m > ND_DAILY_MAX_MISSING_SESSIONS && !preg_grep('/^gap_over/', $why)) $why[] = 'gap_over_' . ND_DAILY_MAX_MISSING_SESSIONS . '_sessions:' . $tail[$i - 1][0];
++    } }
+     $ex = is_array($existing) ? $existing : [];
+     if ($ex) {
+         $ne = count($ex); $nn = count($B); $exLast = end($ex)[0]; $newLast = $B ? end($B)[0] : '';
+-        if (!$revision && (($ne - $nn) > 2 && $nn < $ne * 0.95 || $newLast < $exLast)) $why[] = "history_shrinks:$nn<$ne";
++        $shrinks = (($ne - $nn) > 2 && $nn < $ne * 0.95) || $newLast < $exLast;
++        if (!$revision && $shrinks) $why[] = "history_shrinks:$nn<$ne";
++        if ($revision && $shrinks && !$confirmShrink) $why[] = "revision_shrinks_needs_confirm_shrink:$nn<$ne";   // RC3 (F6)
+         if (!$revision) {
+-            $old = []; foreach ($ex as $e) $old[$e[0]] = $e; $mis = 0;
+-            foreach ($B as $b) if (isset($old[$b[0]])) foreach ([1, 2, 3, 4] as $k) { $o = (float)$old[$b[0]][$k]; if ($o > 0 && abs($b[$k] - $o) / $o > 0.005) { $mis++; break; } }
++            $old = []; foreach ($ex as $e) $old[$e[0]] = $e; $mis = 0; $skip = array_flip((array)$provisional);   // a bar the scanner stored provisionally may be replaced by the official one
++            foreach ($B as $b) if (isset($old[$b[0]]) && !isset($skip[$b[0]])) foreach ([1, 2, 3, 4] as $k) { $o = (float)$old[$b[0]][$k]; if ($o > 0 && abs($b[$k] - $o) / $o > 0.005) { $mis++; break; } }
+             if ($mis > 0) $why[] = "contradicts_existing:$mis";
+         }
+         $st['stored'] = $ne; $st['overlap_checked'] = !$revision;
+     }
+     return ['ok' => !$why, 'reasons' => $why, 'bars' => $B, 'stats' => $st];
+ }
+-function nd_daily_backup($sym) {   // copy the current file aside before it is replaced; keep the newest 5
+-    $f = NEPSE_DATA . "/daily/$sym.json"; if (!is_file($f)) return true;
++function nd_daily_backup($sym) {   // byte copy of the current file; keeps the newest 5. Returns the backup path, '' when there was no file, false on failure
++    $f = nd_daily_path($sym); if (!is_file($f)) return '';
+     $dir = NEPSE_DATA . '/daily/.bak'; if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) return false;
+     $c = @file_get_contents($f); if ($c === false || $c === '') return false;
+     $dst = $dir . '/' . $sym . '.' . date('Ymd_His') . '.' . bin2hex(random_bytes(2)) . '.json';
+     if (!nd_atomic_put($dst, $c)) return false;
+     $all = glob($dir . '/' . $sym . '.*.json') ?: []; sort($all); foreach (array_slice($all, 0, max(0, count($all) - 5)) as $old) @unlink($old);
+-    return true;
++    return $dst;
+ }
+-function nd_daily_ingest($in, $revision = false) {   // {SYM: [[date,o,h,l,c,v], ...]} -> data/daily; returns how many stocks were written (details: $GLOBALS['nd_daily_ingest_result'])
+-    $n = 0; $res = ['written' => [], 'rejected' => []];
++/* the one way a validated history reaches disk: backup -> atomic write -> exact read-back -> restore (verified) -> quarantine. Call with the daily lock held. */
++function nd_daily_commit($sym, $bars, $prov = null) {
++    $f = nd_daily_path($sym); $had = is_file($f); $prevRaw = $had ? @file_get_contents($f) : null;
++    $bk = nd_daily_backup($sym); if ($bk === false && !($had && $prevRaw === '')) return ['ok' => false, 'reason' => 'backup_failed'];
++    if (!nd_daily_write($sym, $bars, $prov)) return ['ok' => false, 'reason' => 'write_failed'];   // nd_atomic_put leaves the old file in place when it fails
++    $want = hash('sha256', json_encode(array_values($bars)));
++    $back = nd_daily_state($sym, true); $got = $back['state'] === 'ok' ? hash('sha256', json_encode(array_values($back['doc']['b']))) : null;
++    if (nd_fault('daily_readback')) $got = 'forced_mismatch';
++    if ($got === $want) return ['ok' => true, 'backup' => $bk];
++    $restored = false;   // exact verification failed: put the previous file back
++    if (!nd_fault('daily_restore')) {
++        $src = is_string($bk) && $bk !== '' ? @file_get_contents($bk) : ($prevRaw ?: null);
++        if ($src !== null && $src !== false && $src !== '') $restored = nd_atomic_put($f, $src) && @file_get_contents($f) === $src;
++        elseif (!$had) $restored = (@unlink($f) || !is_file($f));   // nothing existed before: remove the new file
++    }
++    if ($restored) return ['ok' => false, 'reason' => 'verify_failed_restored'];
++    $persisted = nd_daily_integrity_set($sym, 'verify_failed_and_restore_failed');
++    $moved = false; if (!$persisted) { $moved = @rename($f, $f . '.quarantined.' . date('YmdHis')); error_log("CRITICAL nd_daily: $sym quarantine not persisted; doubtful file " . ($moved ? 'moved aside' : 'COULD NOT be moved aside')); }   // fail closed twice: a doubtful file must not read as healthy history
++    return ['ok' => false, 'reason' => 'critical_integrity_failure', 'quarantine_persisted' => $persisted, 'file_moved_aside' => $moved];
++}
++function nd_daily_log($sym, $result, $reasons = null) {
++    $lk = nd_lock('daily_ingest_log', 5); if (!$lk) { error_log('nd_daily_log: log busy, entry not recorded'); return; }
++    $log = nd_read('daily_ingest_log', []); if (!is_array($log)) $log = [];
++    $log[] = ['at' => date('c'), 'symbol' => $sym, 'result' => $result] + ($reasons ? ['reasons' => $reasons] : []);
++    nd_write('daily_ingest_log', array_slice($log, -300)); nd_unlock($lk);
++}
++/* RC3 (F5, blocker 2): the scanner's end-of-day candle is PROVISIONAL and is stored in its OWN file (data/daily_prov/<SYM>.json), never in data/daily. The completed history (nd_daily_read) therefore can never contain it, so it cannot
++   reach Daily/Weekly structure, ATR, trend, regime, freshness or a BUY. Only a ShareSansar-confirmed candle that Merolagani agrees with ($trusted) is stored; it is validated and read back. An official upload later reconciles and removes it.
++   Returns: skipped_unverified_source | stored_provisional | already_official | rejected | busy | write_failed. */
++function nd_daily_prov_path($sym) { return NEPSE_DATA . '/daily_prov/' . $sym . '.json'; }
++function nd_daily_prov_read($sym) { $f = nd_daily_prov_path($sym); if (!is_file($f)) return null; $j = json_decode((string)@file_get_contents($f), true); return is_array($j) && isset($j['bar']) ? $j : null; }
++function nd_daily_append_bar($sym, $bar, $trusted) {
++    if (!$trusted) return 'skipped_unverified_source';
++    if (!is_string($sym) || !preg_match('/^[A-Z0-9]{2,12}$/', $sym)) return 'rejected';
++    $today = (new DateTime('now', new DateTimeZone('Asia/Kathmandu')))->format('Y-m-d');
++    if (!is_array($bar) || count($bar) !== 6 || !is_string($bar[0]) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $bar[0]) || $bar[0] > $today || nd_daily_check_rows([array_map(fn($x, $i) => $i ? (is_numeric($x) ? $x + 0 : null) : $x, $bar, array_keys($bar))], $today) !== '') { nd_daily_log($sym, 'provisional_rejected', ['bad_bar']); return 'rejected'; }
++    $bar = [$bar[0], round((float)$bar[1], 2), round((float)$bar[2], 2), round((float)$bar[3], 2), round((float)$bar[4], 2), (int)round((float)$bar[5])];
++    $s = nd_daily_state($sym, true); if ($s['state'] === 'ok' && $bar[0] <= end($s['doc']['b'])[0]) return 'already_official';
++    $lk = nd_lock('daily_prov', 10); if (!$lk) return 'busy';
++    try {
++        $dir = NEPSE_DATA . '/daily_prov'; if (!is_dir($dir) && !@mkdir($dir, 0750, true) && !is_dir($dir)) return 'write_failed';
++        $old = nd_daily_prov_read($sym); if ($old && $old['bar'][0] > $bar[0]) return 'already_official';   // never replace a newer provisional with an older one
++        $json = json_encode(['symbol' => $sym, 'bar' => $bar, 'source' => 'scanner: ShareSansar-confirmed, Merolagani-agreeing', 'stored_at' => date('c'), 'provisional' => true]);
++        if (nd_fault('prov_write_fail') || !nd_atomic_put(nd_daily_prov_path($sym), $json)) { nd_daily_log($sym, 'provisional_write_failed'); return 'write_failed'; }
++        $back = nd_daily_prov_read($sym); if (!$back || json_encode($back['bar']) !== json_encode($bar)) { @unlink(nd_daily_prov_path($sym)); nd_daily_log($sym, 'provisional_verify_failed'); return 'write_failed'; }
++        return 'stored_provisional';
++    } finally { nd_unlock($lk); }
++}
++/* after an OFFICIAL upload: a provisional candle for a date the official history now covers is compared with the official bar (logged, 0.5%) and removed */
++function nd_daily_prov_reconcile($sym, $official) {
++    $p = nd_daily_prov_read($sym); if (!$p) return; $last = end($official)[0]; if ($p['bar'][0] > $last) return;
++    $lk = nd_lock('daily_prov', 5); if (!$lk) return;
++    try { $row = null; foreach ($official as $r) if ($r[0] === $p['bar'][0]) $row = $r;
++        $diff = false; if ($row) foreach ([1, 2, 3, 4] as $k) if ((float)$row[$k] > 0 && abs($p['bar'][$k] - $row[$k]) / $row[$k] > 0.005) $diff = true;
++        nd_daily_log($sym, $row ? ($diff ? 'provisional_differs_from_official' : 'provisional_confirmed_by_official') : 'provisional_superseded');
++        @unlink(nd_daily_prov_path($sym));
++    } finally { nd_unlock($lk); }
++}
++function nd_daily_ingest($in, $revision = false, $confirmShrink = false) {   // {SYM: [[date,o,h,l,c,v], ...]} -> data/daily; returns how many stocks were written (details: $GLOBALS['nd_daily_ingest_result'])
++    $n = 0; $res = ['written' => [], 'rejected' => [], 'critical' => []];
+     foreach ((array)$in as $sym => $rows) {
+         if (!is_string($sym) || !preg_match('/^[A-Z0-9]{2,12}$/', $sym)) { $res['rejected']['(bad symbol)'] = ['malformed_symbol']; continue; }
+-        $cur = nd_daily_read($sym); $ex = ($cur && is_array($cur['b'] ?? null)) ? $cur['b'] : [];
+-        $v = nd_daily_validate($sym, $rows, $ex, $revision);
+-        if (!$v['ok']) { $res['rejected'][$sym] = $v['reasons']; continue; }
+-        if (!nd_daily_backup($sym)) { $res['rejected'][$sym] = ['backup_failed']; continue; }
+-        if (!nd_daily_write($sym, $v['bars'])) { $res['rejected'][$sym] = ['write_failed']; continue; }
+-        $back = nd_daily_read($sym); if (!$back || count($back['b'] ?? []) !== count($v['bars'])) { $res['rejected'][$sym] = ['verify_failed']; continue; }   // read-back check
+-        $n++; $res['written'][] = $sym; @unlink(NEPSE_DATA . "/hist/$sym.json");
++        $lk = nd_lock('daily', 10); if (!$lk) { $res['rejected'][$sym] = ['busy']; continue; }
++        try {
++            $s = nd_daily_state($sym); $prov = [];
++            if ($s['state'] === 'corrupt' || $s['state'] === 'quarantined') {                       // RC3 (F13): an unreadable stored history is an integrity problem, not an empty one
++                if (!$revision) { $res['rejected'][$sym] = ['existing_history_corrupt:' . $s['why']]; continue; }
++                $ex = [];
++            } else { $ex = $s['state'] === 'ok' ? $s['doc']['b'] : []; $prov = $s['state'] === 'ok' ? (array)($s['doc']['provisional'] ?? []) : []; }
++            $v = nd_daily_validate($sym, $rows, $ex, $revision, null, array_keys($prov), $confirmShrink);
++            if (!$v['ok']) { $res['rejected'][$sym] = $v['reasons']; continue; }
++            foreach ($v['bars'] as $b) unset($prov[$b[0]]);                                           // an official bar replaces a provisional one
++            $c = nd_daily_commit($sym, $v['bars'], $prov);
++            if (!$c['ok']) { $res['rejected'][$sym] = [$c['reason']]; if ($c['reason'] === 'critical_integrity_failure') { $res['critical'][] = $sym; if (empty($c['quarantine_persisted'])) $res['quarantine_not_persisted'][] = $sym; } continue; }
++            if (!nd_daily_integrity_clear($sym)) { $res['rejected'][$sym] = ['written_but_quarantine_not_cleared']; @unlink(NEPSE_DATA . "/hist/$sym.json"); continue; }   // the verified file is in place, but the symbol stays quarantined (and is reported as such) until the clear is verified
++            nd_daily_prov_reconcile($sym, $v['bars']);
++            $n++; $res['written'][] = $sym; @unlink(NEPSE_DATA . "/hist/$sym.json");
++        } finally { nd_unlock($lk); }
+     }
+     $GLOBALS['nd_daily_ingest_result'] = $res;
+     if ($res['rejected'] || $revision) {   // reasons only: never the rows, never a key
+-        $lk = nd_lock('daily_ingest_log', 5); $log = nd_read('daily_ingest_log', []); if (!is_array($log)) $log = [];
+-        foreach ($res['rejected'] as $s => $r) $log[] = ['at' => date('c'), 'symbol' => $s, 'result' => 'rejected', 'reasons' => $r];
+-        if ($revision) foreach ($res['written'] as $s) $log[] = ['at' => date('c'), 'symbol' => $s, 'result' => 'revision_written'];
+-        nd_write('daily_ingest_log', array_slice($log, -300)); nd_unlock($lk);
+-        if (function_exists('nd_audit')) nd_audit($revision ? 'data.daily_revision' : 'data.daily_rejected', '', 'written ' . count($res['written']) . ', rejected ' . count($res['rejected']) . ($res['rejected'] ? ' (' . implode(',', array_slice(array_keys($res['rejected']), 0, 8)) . ')' : ''));
++        $lk = nd_lock('daily_ingest_log', 5);
++        if ($lk) { $log = nd_read('daily_ingest_log', []); if (!is_array($log)) $log = [];
++            foreach ($res['rejected'] as $s => $r) $log[] = ['at' => date('c'), 'symbol' => $s, 'result' => 'rejected', 'reasons' => $r];
++            if ($revision) foreach ($res['written'] as $s) $log[] = ['at' => date('c'), 'symbol' => $s, 'result' => 'revision_written'];
++            nd_write('daily_ingest_log', array_slice($log, -300)); nd_unlock($lk); }
++        else error_log('nd_daily_ingest: ingest log busy, entry not recorded');
++        if (function_exists('nd_audit')) nd_audit($revision ? 'data.daily_revision' : 'data.daily_rejected', '', 'written ' . count($res['written']) . ', rejected ' . count($res['rejected']) . ($res['rejected'] ? ' (' . implode(',', array_slice(array_keys($res['rejected']), 0, 8)) . ')' : '') . ($confirmShrink ? ' confirm_shrink' : '') . ($res['critical'] ? ' CRITICAL:' . implode(',', $res['critical']) : ''));
+     }
+     return $n;
+ }
+@@ -947,7 +1267,46 @@
+     $s = defined('NEPSE_PUSH_SUBJECT') ? (string)NEPSE_PUSH_SUBJECT : (string)(nd_read('vapid', [])['sub'] ?? '');
+     return preg_match('#^(https://[A-Za-z0-9.-]+(/[^\s]*)?|mailto:[^\s@]+@[^\s@]+)$#', $s) ? $s : '';
+ }
+-function nd_push_send($sub, $msg) {   // returns HTTP status (201 = delivered to the push service); 0 = not sent (bad subscription, refused endpoint or no subject configured)
++/* RC3 (F12): staging isolation. ND_PUSH_DISABLE=true in config.php switches ALL web-push sending off (no network call, subscriptions untouched). In addition a copied installation is refused: the subject this
++   installation was bound to (data/vapid.json 'sub', recorded at first send) must equal the configured one, so a data folder copied from another installation cannot send under that installation's identity.
++   Staging MUST use its own config.php (its own NEPSE_PUSH_SUBJECT or ND_PUSH_DISABLE=true) and MUST NOT copy vapid.json or push_subs.json from production. */
++/* A staging switch is ON when the constant is defined with anything except an explicit off value (false, 0, '', '0', 'false', 'no', 'off'). Fail-closed: define('ND_MAIL_DISABLE', 'true') or 1 disables as well as true. */
++function nd_flag_on($name) { if (!defined($name)) return false; $v = constant($name); if (is_string($v)) $v = strtolower(trim($v)); return !in_array($v, [false, 0, '', '0', 'false', 'no', 'off', null], true); }
++function nd_push_disabled() { return nd_flag_on('ND_PUSH_DISABLE'); }
++function nd_mail_disabled() { return nd_flag_on('ND_MAIL_DISABLE'); }
++/* test-only recorder: a test config (ND_TEST_FAULTS) may install $GLOBALS['nd_test_deliver'][channel] = callable; it is called INSTEAD of the real external delivery function, so a test can prove whether delivery was attempted without sending anything. */
++function nd_test_deliver($channel, ...$args) { if (defined('ND_TEST_FAULTS') && ND_TEST_FAULTS === true && isset($GLOBALS['nd_test_deliver'][$channel]) && is_callable($GLOBALS['nd_test_deliver'][$channel])) return [true, ($GLOBALS['nd_test_deliver'][$channel])(...$args)]; return [false, null]; }
++/* the ONLY place in the application that calls mail(). Guarded again here, so no caller can reach it while ND_MAIL_DISABLE is on. */
++function nd_mail_deliver($to, $subject, $text, $headers) {
++    if (nd_mail_disabled()) return false;
++    [$t, $r] = nd_test_deliver('mail', $to, $subject, $text, $headers); if ($t) return (bool)$r;
++    return @mail($to, $subject, $text, $headers);
++}
++/* the ONLY place that posts to the ntfy service (scanner phone alert). Treated as a push channel: ND_PUSH_DISABLE blocks it. Returns 'disabled' | 'off' | 'sent' | 'failed'. */
++function nd_ntfy_send($subject, $text) {
++    if (nd_push_disabled()) return 'disabled';
++    if (!defined('NTFY_TOPIC') || !NTFY_TOPIC) return 'off';
++    [$t, $r] = nd_test_deliver('ntfy', $subject, $text); if ($t) return $r ? 'sent' : 'failed';
++    $ctx = stream_context_create(['http' => ['method' => 'POST', 'timeout' => 10, 'header' => "Title: " . substr(preg_replace('/[^\x20-\x7E]/', '', $subject), 0, 120) . "\r\nTags: chart_with_upwards_trend\r\n", 'content' => $text]]);
++    return @file_get_contents('https://ntfy.sh/' . rawurlencode(NTFY_TOPIC), false, $ctx) !== false ? 'sent' : 'failed';
++}
++/* the ONLY place that posts to a web-push service */
++function nd_push_post($ep, $body, $headers) {
++    if (nd_push_disabled()) return 0;
++    [$t, $r] = nd_test_deliver('push', $ep, $body, $headers); if ($t) return (int)$r;
++    $ch = curl_init($ep);
++    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS, CURLOPT_HTTPHEADER => $headers]);
++    curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
++    return $code;
++}
++function nd_push_identity_ok() {
++    $v = nd_read('vapid', []); $stored = (string)($v['sub'] ?? ''); $cfg = defined('NEPSE_PUSH_SUBJECT') ? (string)NEPSE_PUSH_SUBJECT : '';
++    if ($stored !== '' && $cfg !== '' && $stored !== $cfg) { error_log('nd_push: vapid.json is bound to a different installation subject; push refused (copied data?)'); return false; }
++    if ($stored === '' && $cfg !== '' && !empty($v['private'])) { $lk = nd_lock('vapid', 10); $v = nd_read('vapid', []); if (empty($v['sub'])) { $v['sub'] = $cfg; nd_write('vapid', $v); } nd_unlock($lk); }   // bind on first use
++    return true;
++}
++function nd_push_send($sub, $msg) {   // returns HTTP status (201 = delivered to the push service); 0 = not sent (disabled, bad subscription, refused endpoint, copied identity or no subject configured)
++    if (nd_push_disabled() || !nd_push_identity_ok()) return 0;
+     $v = nd_vapid(); $ep = (string)($sub['endpoint'] ?? ''); $subj = nd_push_subject();
+     if ($subj === '' || !nd_push_endpoint_ok($ep) || empty($sub['keys']['p256dh']) || empty($sub['keys']['auth'])) return 0;
+     $u = parse_url($ep); $aud = $u['scheme'] . '://' . $u['host'];
+@@ -958,15 +1317,11 @@
+     $body = nd_push_encrypt(json_encode($msg, JSON_UNESCAPED_UNICODE), $sub['keys']['p256dh'], $sub['keys']['auth']);
+     if ($body === null) return 0;
+     $urg = in_array($msg['priority'] ?? '', ['P0', 'P1'], true) ? 'high' : 'normal';
+-    $ch = curl_init($ep);
+-    curl_setopt_array($ch, [CURLOPT_POST => true, CURLOPT_POSTFIELDS => $body, CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
+-        CURLOPT_HTTPHEADER => ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', 'TTL: 3600', "Urgency: $urg",
+-                               "Authorization: vapid t=$jwt, k={$v['public']}"]]);
+-    curl_exec($ch); $code = (int)curl_getinfo($ch, CURLINFO_HTTP_CODE); curl_close($ch);
+-    return $code;
++    return nd_push_post($ep, $body, ['Content-Type: application/octet-stream', 'Content-Encoding: aes128gcm', 'TTL: 3600', "Urgency: $urg", "Authorization: vapid t=$jwt, k={$v['public']}"]);
+ }
+ /* send to every phone that turned alerts on; drop subscriptions the push service says are gone; log every send */
+ function nd_push_all($title, $body, $opts = []) {
++    if (nd_push_disabled()) return 0;   // RC3 (F12): nothing is sent, no subscription is dropped, no log row is written
+     $subs = nd_read('push_subs', []); if (!$subs) return 0;
+     $msg = ['title' => $title, 'body' => mb_substr($body, 0, 900), 'tag' => $opts['tag'] ?? null, 'url' => $opts['url'] ?? './', 'priority' => $opts['priority'] ?? 'P3'];
+     $ok = 0; $keep = []; $new = [];
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/notify.php release/nepse-combined-rc3-20261201-iso1/notify.php
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/notify.php	2026-12-01 12:06:44.038869820 +0000
++++ release/nepse-combined-rc3-20261201-iso1/notify.php	2026-12-01 15:40:34.482819254 +0000
+@@ -182,6 +182,8 @@
+ 
+     if (empty($ch['push'])) {
+         $rec['delivery']['push'] = ['status' => 'off', 'detail' => ND_PRIORITIES[$pri] . ' phone alerts are off', 'at' => date('c')];
++    } elseif (nd_push_disabled()) {
++        $rec['delivery']['push'] = ['status' => 'disabled', 'detail' => 'phone alerts are disabled on this installation (ND_PUSH_DISABLE)', 'at' => date('c')];
+     } elseif ($quiet) {
+         $rec['delivery']['push'] = ['status' => 'held', 'detail' => 'quiet hours, due ' . $prefs['quiet_to'], 'at' => date('c')];
+         $held = true;
+@@ -199,6 +201,8 @@
+ 
+     if (empty($ch['email'])) {
+         $rec['delivery']['email'] = ['status' => 'off', 'detail' => ND_PRIORITIES[$pri] . ' emails are off', 'at' => date('c')];
++    } elseif (nd_mail_disabled()) {
++        $rec['delivery']['email'] = ['status' => 'disabled', 'detail' => 'email is disabled on this installation (ND_MAIL_DISABLE)', 'at' => date('c')];
+     } else {
+         $to = nd_notify_emails($uid);
+         if (!$to) $rec['delivery']['email'] = ['status' => 'no address', 'detail' => 'add one under Risk & setup', 'at' => date('c')];
+@@ -332,6 +336,7 @@
+ 
+ /* ---- push to one person's devices ----------------------------------------- */
+ function nd_push_user($uid, $title, $body, $opts = []) {
++    if (nd_push_disabled()) return 0;   // RC3: nothing is sent, no log row is written, no subscription is touched
+     $subs = nd_uread('push_subs', [], $uid); if (!is_array($subs) || !$subs) return 0;
+     $msg = ['title' => $title, 'body' => mb_substr($body, 0, 900), 'tag' => $opts['tag'] ?? null,
+             'url' => $opts['url'] ?? './', 'priority' => $opts['priority'] ?? 'P3'];
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/scan.php release/nepse-combined-rc3-20261201-iso1/scan.php
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/scan.php	2026-12-01 12:06:14.038191713 +0000
++++ release/nepse-combined-rc3-20261201-iso1/scan.php	2026-12-01 15:40:42.428451443 +0000
+@@ -16,7 +16,9 @@
+ $cli = (php_sapi_name() === 'cli'); $nd_t0 = $GLOBALS['nd_t0'] = microtime(true); $scan_errors = []; $GLOBALS['scan_errors'] = &$scan_errors;   // also visible to the shutdown handler when this file is included from a function (tests)
+ if (!$cli) {
+     // RC2 (H3/L): the web trigger takes the token from the X-NEPSE-Token header only (a query string is logged by servers and proxies), and it can never FORCE a run: --force exists on the command line only.
+-    if (!nd_token_ok()) { http_response_code(403); exit("forbidden\n"); }
++    nd_secret_gate('tok');   // RC3 (F10): the same per-source slow-down and audit of wrong tokens as update.php
++    if (!nd_token_ok()) { nd_secret_fail('tok'); http_response_code(403); exit("forbidden\n"); }
++    nd_secret_ok('tok');
+     header('Content-Type: text/plain; charset=utf-8');
+ }
+ $args   = $cli ? array_slice($argv, 1) : array_values(array_diff(array_keys($_GET), ['t', 'force']));
+@@ -78,17 +80,15 @@
+ $today = $now->format('Y-m-d');
+ $st = nd_read('scan_state', ['date' => '', 'sent' => [], 'tracked' => []]);
+ if (($st['date'] ?? '') !== $today) { $st['date'] = $today; $st['sent'] = []; }
++// RC3 (F3): assumed-trade records written by earlier versions are dropped (they would otherwise be followed no more, and must never produce a management message).
++unset($st['tracked'], $st['bo']);
+ $f = fn($x) => rtrim(rtrim(number_format((float)$x, 1, '.', ''), '0'), '.');
+ $send = function ($subject, $text) use ($dry) {
+     if ($dry) { echo "DRY RUN\n$subject\n\n$text\n"; return; }
+     // the daily close summary goes through the notification engine too, so it appears in everyone's history
+     nd_notify([['scope' => 'global', 'rule' => 'market_close', 'type' => 'Market close summary', 'priority' => 'P2',
+                 'title' => $subject, 'body' => $text, 'confirmed' => true, 'source' => 'close job', 'url' => './#today']]);
+-    if (NTFY_TOPIC) {
+-        $ctx = stream_context_create(['http' => ['method' => 'POST', 'timeout' => 10,
+-            'header' => "Title: " . substr(preg_replace('/[^\x20-\x7E]/', '', $subject), 0, 120) . "\r\nTags: chart_with_upwards_trend\r\n", 'content' => $text]]);
+-        @file_get_contents('https://ntfy.sh/' . rawurlencode(NTFY_TOPIC), false, $ctx);
+-    }
++    nd_ntfy_send($subject, $text);   // RC3: guarded by ND_PUSH_DISABLE
+ };
+ 
+ /* ---- CLOSE JOB: once per trading day after the final prices. Appends today's candle for every traded stock,
+@@ -127,8 +127,11 @@
+             $X['b'][] = array_merge([$today], $cand);
+             $X['e50'] = $L * 2 / 51 + $X['e50'] * (1 - 2 / 51); $X['e100'] = $L * 2 / 101 + $X['e100'] * (1 - 2 / 101); $X['n']++;
+             if (count($X['b']) > 30) $X['b'] = array_slice($X['b'], -30);
+-            $OF = nd_daily_read($s);                                   // keep the official full history current
+-            if ($OF && end($OF['b'])[0] < $today) { $OF['b'][] = end($X['b']); nd_daily_write($s, $OF['b']); }
++            // RC3 (F5): the official history grows only with a candle ShareSansar confirmed AND Merolagani agrees with (no mismatch recorded for this stock). It goes through nd_daily_append_bar:
++            // the same validation, backup, exact read-back and lock as every other write, never over an existing date, marked provisional. A Merolagani-only (unverified) candle is never stored there.
++            $trustedDaily = $ssOk && isset($SS['c'][$s]) && !isset($chk['mismatch'][$s]);
++            $ap = nd_daily_append_bar($s, array_merge([$today], $cand), $trustedDaily);
++            $chk['daily_append'][$ap] = ($chk['daily_append'][$ap] ?? 0) + 1;
+         }
+         $bars[$s] = $X; $touchedBars[$s] = true; $n++;
+         $c = nd_bo_check($X['b'], $X['e50'], $X['e100'], $X['n'], !empty($mktOkToday));
+@@ -195,7 +198,9 @@
+ // so the scanner's assumed-fill versions stay silent for that stock (they would be a second opinion on the same trade).
+ $POS_SYMS = []; foreach (nd_positions() as $_p) if (($_p['qty_open'] ?? 0) > 0) $POS_SYMS[$_p['symbol']] = 1;
+ $POS_SUPPRESS = ['a_stop' => 1, 'a_tp1' => 1, 'a_tp2' => 1, 'a_mss_exit' => 1];
+-$add = function ($sym, $rule, $title, $body, $ltp, $extra = []) use (&$st, &$msgs, $today, $asof, $STAGE, $STAGE_TAG, $live, $ENG_SYMS, $ENG_SUPPRESS, $POS_SYMS, $POS_SUPPRESS) {
++$LEGACY_MANAGE = ['a_confirm' => 1, 'a_stop' => 1, 'a_tp1' => 1, 'a_tp2' => 1, 'a_mss_exit' => 1, 'bo_stop' => 1, 'bo_be' => 1, 'bo_target' => 1, 'bo_time' => 1];   // RC3 (F3): retired. Real positions are managed by the position engine only.
++$add = function ($sym, $rule, $title, $body, $ltp, $extra = []) use ($LEGACY_MANAGE, &$st, &$msgs, $today, $asof, $STAGE, $STAGE_TAG, $live, $ENG_SYMS, $ENG_SUPPRESS, $POS_SYMS, $POS_SUPPRESS) {
++    if (isset($LEGACY_MANAGE[$rule])) return;   // RC3 (F3): never a management / assumed-entry message from the legacy rules
+     $k = "$sym|$rule" . (isset($extra['sig']) ? '|' . $extra['sig'] : ''); if (isset($st['sent'][$k])) return;
+     $st['sent'][$k] = 1;
+     if (isset($ENG_SYMS[$sym], $ENG_SUPPRESS[$rule])) return;
+@@ -213,49 +218,21 @@
+     $name = $r['name'] ?? $s;
+     $plan = "Limit buy NPR {$f($zl)}–{$f($zh)} · Stop {$f($sl)} (−{$P['risk_pct']}%) · TP1 {$f($P['tp1'])} / TP2 {$f($P['tp2'])} · R:R 1:{$P['rr']} after costs · Qty {$P['qty']} for NPR {$P['risk_npr']} risk";
+ 
+-    // follow setups that already triggered (assumes a fill at the zone): targets and stop
+-    if (isset($st['tracked'][$s])) {
+-        $T = &$st['tracked'][$s];
+-        nd_tick_day($T, $today);
+-        $zhT = (float)($T['zh'] ?? $zh);
+-        // entry chain: zone touched -> bullish MSS on 15M (CHoCH/BOS on a body close) with volume -> confirmed. No chasing above zone high +3%.
+-        if (empty($T['confirmed']) && empty($T['tp1_hit']) && $L > $T['stop'] && $L <= $zhT * 1.03 && (time() - (int)($T['mss_at'] ?? 0)) >= 600) {
+-            $T['mss_at'] = time();
+-            $M = nd_mss15_confirm($s, $zhT, $T['since']);
+-            if ($M && $M['confirmed']) {
+-                $add($s, 'a_confirm', "15M MSS seen (legacy hint, NOT an engine BUY): $name ($s) at NPR {$f($L)}", "After touching the zone ({$M['touch']}), 15-minute {$M['type']} up: closed {$f($M['close'])} above {$f($M['level'])} at {$M['at']} on {$M['volx']}x volume" . ($M['sweep'] ? ', after a liquidity sweep of the prior 15M low' : '') . ". This is a 15M-only legacy hint: it has NOT passed the 1H confirmation, regime, reward:risk or daily-structure checks, so it is not a BUY signal; wait for the engine's CONFIRMED BUY. Stop {$f($T['stop'])} · TP1 {$f($T['tp1'])} / TP2 {$f($T['tp2'])}. Do not buy above {$f($zhT * 1.03)}.", $L, ['sl' => $T['stop'], 'tp1' => $T['tp1'], 'tp2' => $T['tp2']]);
+-                $T['confirmed'] = 1; $T['mss'] = $M;
+-            } elseif ($M) { $T['mss_why'] = $M['why']; }
+-        }
+-        if (!empty($T['confirmed']) && (time() - (int)($T['x1h_at'] ?? 0)) >= 1800) {   // 1H bearish MSS = exit (checked every 30 min)
+-            $T['x1h_at'] = time(); $X = nd_mss1h_exit($s, $T['mss']['at'] ?? $T['since']);
+-            if ($X) { $add($s, 'a_mss_exit', "1H bearish MSS: $name ($s) at NPR {$f($L)}", "1-hour {$X['type']} down: closed {$f($X['close'])} below {$f($X['level'])} at {$X['at']}. Rules: exit " . (!empty($T['tp1_hit']) ? 'the rest of the position' : 'the trade') . " (structure turned down before the target).", $L);
+-                      unset($st['tracked'][$s]); unset($T); continue; }
+-        }
+-        if ($lo <= $T['stop']) {
+-            $add($s, 'a_stop', "Stop hit: $name ($s)", "Price traded at NPR {$f($lo)}, at or below the stop {$f($T['stop'])}. Rules: exit the trade.", $L, ['sl' => $T['stop']]);
+-            unset($st['tracked'][$s]);
+-        } elseif (empty($T['tp1_hit']) && $hi >= $T['tp1']) {
+-            $add($s, 'a_tp1', "TP1 reached: $name ($s)", "High {$f($hi)} reached TP1 {$f($T['tp1'])}. Rules: sell 50% now and move the stop on the rest to your entry ({$f($T['entry'])}); hold it for TP2 {$f($T['tp2'])}.", $L);
+-            $T['tp1_hit'] = 1; $T['stop'] = $T['entry'];
+-        } elseif (!empty($T['tp1_hit']) && $hi >= $T['tp2']) {
+-            $add($s, 'a_tp2', "TP2 reached: $name ($s)", "High {$f($hi)} reached TP2 {$f($T['tp2'])}. Rules: take the rest of the profit.", $L);
+-            unset($st['tracked'][$s]);
+-        } elseif (($T['days'] ?? 0) >= 30) {                         // about 6 weeks of trading days: stop following
+-            unset($st['tracked'][$s]);
+-        }
+-        unset($T);
+-        continue;
++    // RC3 (F3): a zone touch is INFORMATION, not a trade. The scanner no longer records an assumed fill, so it can never send a stop / TP1 / TP2 / break-even / time-exit message for a trade nobody took.
++    // $st['seen'][SYM] only remembers that this zone was already announced (so the hint is sent once per setup, as before) and expires after 30 trading days.
++    if (isset($st['seen'][$s])) {
++        $Z = &$st['seen'][$s]; nd_tick_day($Z, $today);
++        if (((float)($Z['zh'] ?? 0)) !== $zh || ($Z['days'] ?? 0) >= 30) { unset($Z); unset($st['seen'][$s]); }   // a new plan, or 6 weeks later: announce again if it is touched again
++        else { unset($Z); continue; }
+     }
+     if (empty($P['ok'])) continue;
+     if (empty($mkt['ok'])) continue;                                   // NEPSE below 50-day average: no new buys
+     if ($lo < $sl) { $add($s, 'a_failed', "Setup failed: $name ($s)", "Low {$f($lo)} went under the stop {$f($sl)}. No buy.", $L); continue; }
+     if ($lo <= $zh && !empty($r['quick'])) continue;                  // quick read only: no entry signals until the full analysis
+     if ($lo <= $zh) {
+-        // a limit order in the zone would have filled: follow it as a trade from here
+-        $add($s, 'a_zone', "BUY ZONE touched: $name ($s) at NPR {$f($L)}", "Price traded inside the zone (low {$f($lo)}). A limit order at {$f($zh)} would have filled. If you buy without a limit order, wait for the [CONFIRMED SETUP] alert (a bullish 15-minute MSS with volume). $plan", $L, ['sl' => $sl, 'tp1' => $P['tp1'], 'tp2' => $P['tp2']]);
+-        $op = $live['open'][$s] ?? null;                                // realistic fill: a limit at the zone top fills there, or at the open if it opened lower
+-        $st['tracked'][$s] = ['entry' => ($op !== null && $op < $zh) ? (float)$op : $zh, 'stop' => $sl, 'tp1' => (float)$P['tp1'], 'tp2' => (float)$P['tp2'], 'since' => $today, 'days' => 0, 'last_day' => $today, 'zh' => $zh];
++        // RC3 (F3): informational hint only (a limit order at the zone top would have filled). It is not an entry signal: only the decision engine's CONFIRMED BUY is.
++        $add($s, 'a_zone', "Zone touched (legacy hint, NOT a BUY): $name ($s) at NPR {$f($L)}", "Price traded inside the zone (low {$f($lo)}). This is information only: it is not an entry signal and no trade is being tracked for you. A buy needs the decision engine's CONFIRMED BUY (1H bullish MSS with volume, regime, reward:risk and the other mandatory checks). $plan", $L, ['sl' => $sl, 'tp1' => $P['tp1'], 'tp2' => $P['tp2']]);
++        $st['seen'][$s] = ['zh' => $zh, 'since' => $today, 'days' => 0, 'last_day' => $today];
+     } elseif ($L <= $zh * 1.01) {
+         $add($s, 'a_near', "Approaching zone: $name ($s) at NPR {$f($L)}", "Within 1% of the buy zone. Place your limit order now if you want it. $plan", $L);
+     }
+@@ -267,47 +244,23 @@
+    watch = per-stock 15-day high + 20-day avg volume, for the "breakout forming" heads-up during the session. ---- */
+ $BO = nd_read('breakouts', null);
+ if ($BO) { try {
+-    $st['bo'] = $st['bo'] ?? [];                       // tracked breakout trades: SYM => entry, stop, be_at, target, since, be_done
+     $sigDate = $BO['date'] ?? '';
+     $nextDay = $sigDate !== '' && $sigDate < $today;   // the morning after the signal day
+     $mins = (int)$now->format('H') * 60 + (int)$now->format('i') - 660;
+     foreach (($BO['signals'] ?? []) as $x) {
+         $s = $x['symbol']; $L = $live['ltp'][$s] ?? null;
+         if (($x['tier'] ?? '') !== 'A') continue;                       // grade B is watch-only
+-        if (!$nextDay || $L === null || isset($st['bo'][$s]) || isset($st['sent']["$s|bo_entry"]) || isset($st['sent']["$s|bo_skip"])) continue;
++        if (!$nextDay || $L === null || isset($st['sent']["$s|bo_entry"]) || isset($st['sent']["$s|bo_skip"])) continue;
+         if (($st['bo_done'][$s] ?? '') === $sigDate) continue;
+         $plan = "Stop {$f($x['stop'])} · move stop to your buy price at {$f($x['be_at'])} · target {$f($x['target'])} · sell after 40 trading days if neither · Qty {$x['qty']}";
+         if ($L <= $x['entry_max']) {
+             $add($s, 'bo_entry', "Breakout setup (legacy rule, NOT an engine BUY): $s at NPR {$f($L)}", "Closed {$f($x['close'])} above its 15-day high {$f($x['base_high'])} on {$x['volx']}x volume on $sigDate. Legacy breakout rule: it has not passed the engine's checks (regime, 1H confirmation, reward:risk); if you act on it, do not pay more than NPR {$f($x['entry_max'])}. $plan", $L, ['sl' => $x['stop']]);
+-            $st['bo'][$s] = ['entry' => min($L, $x['entry_max']), 'stop' => $x['stop'], 'be_at' => $x['be_at'], 'target' => $x['target'], 'since' => $today, 'be_done' => 0, 'days' => 0, 'last_day' => $today];
+         } else {
+             $add($s, 'bo_skip', "Breakout skipped: $s opened above the limit", "Trading at {$f($L)}, above the no-chase limit {$f($x['entry_max'])}. Rules: skip this one.", $L);
+         }
+         $st['bo_done'][$s] = $sigDate;
+     }
+-    foreach ($st['bo'] as $s => $T) {
+-        $L = $live['ltp'][$s] ?? null; if ($L === null) continue;
+-        $age = nd_tick_day($st['bo'][$s], $today); $T = $st['bo'][$s];
+-        $lo = $live['low'][$s] ?? $L; $hi = $live['high'][$s] ?? $L;
+-        // on the day we bought or moved the stop, the day's low may be from before that: use the live price only
+-        if ($T['since'] === $today || ($T['be_day'] ?? '') === $today) $lo = $L;
+-        if ($lo <= $T['stop']) {
+-            $add($s, 'bo_stop', ($T['be_done'] ? "Break-even exit: $s" : "Stop hit: $s") . " at NPR {$f($lo)}", $T['be_done'] ? "Price came back to {$f($T['stop'])} (buy price + costs). Rules: exit at about break-even after costs." : "Price traded at the stop {$f($T['stop'])}. Rules: exit the trade.", $L, ['sl' => $T['stop']]);
+-            unset($st['bo'][$s]); continue;
+-        }
+-        if ($hi >= $T['target']) {
+-            $add($s, 'bo_target', "🎯 Target reached: $s", "High {$f($hi)} reached the target {$f($T['target'])}. Rules: take profit.", $L);
+-            unset($st['bo'][$s]); continue;
+-        }
+-        if (!$T['be_done'] && $hi >= $T['be_at']) {
+-            $add($s, 'bo_be', "Move stop to entry: $s", "High {$f($hi)} reached {$f($T['be_at'])} (+1R). Rules: raise your stop to NPR {$f(round($T['entry'] * 1.008, 1))} (your buy price {$f($T['entry'])} + 0.8% costs, so the rest exits at break-even).", $L, ['sl' => round($T['entry'] * 1.008, 1)]);
+-            $st['bo'][$s]['be_done'] = 1; $st['bo'][$s]['be_day'] = $today; $st['bo'][$s]['stop'] = round($T['entry'] * 1.008, 1);
+-        }
+-        if ($age >= 40) {
+-            $add($s, 'bo_time', "Time exit: $s", "$age trading days without hitting the stop or target. Rules: sell at today's close.", $L);
+-            unset($st['bo'][$s]);
+-        }
+-    }
++    // RC3 (F3): breakout entries are information only; no breakout trade is tracked, so there is no stop / break-even / target / time-exit message for it.
+     // heads-up during the session: price above the 15-day high with heavy volume (only confirms at the close)
+     if ($mins >= 120) {
+         $frac = min(1, $mins / 240);
+@@ -432,11 +385,11 @@
+ if ($msgs) {
+     $lines = array_map(fn($m) => "■ {$m['title']}\n{$m['body']}", $msgs);
+     $subject = count($msgs) === 1 ? $msgs[0]['title'] : 'NEPSE alerts: ' . implode(', ', array_unique(array_map(fn($m) => $m['sym'], $msgs)));
+-    $text = implode("\n\n", $lines) . "\n\nPrices: Merolagani, as of {$live['as_of']} (delayed snapshot). Labels: [WATCH] information only · [POSSIBLE ENTRY] planned zone reached · [CONFIRMED SETUP] entry rules met · [MANAGE TRADE] stop/target for a trade the rules assume you took. Not financial advice; Claude never places orders." . (defined('ND_DESK_URL') && ND_DESK_URL ? "\nDesk: " . ND_DESK_URL : '');   // RC2: no production address in the code; set ND_DESK_URL in config.php
++    $text = implode("\n\n", $lines) . "\n\nPrices: Merolagani, as of {$live['as_of']} (delayed snapshot). Labels: [WATCH] information only · [POSSIBLE ENTRY] planned zone reached · [CONFIRMED SETUP] entry rules met · [MANAGE TRADE] stop/target alerts for positions you recorded (from the position engine; legacy scanner rules no longer assume a trade). Not financial advice; Claude never places orders." . (defined('ND_DESK_URL') && ND_DESK_URL ? "\nDesk: " . ND_DESK_URL : '');   // RC2: no production address in the code; set ND_DESK_URL in config.php
+     if ($dry) { echo "DRY RUN\n$subject\n\n$text\n"; }
+     else {
+         // Phase D owns delivery: de-duplication, each person's preferences, quiet hours, per-channel status, retries.
+-        $PRI = ['a_stop' => 'P0', 'bo_stop' => 'P0', 'a_mss_exit' => 'P0', 'a_failed' => 'P0', 'a_confirm' => 'P2', 'bo_entry' => 'P2',
++        $PRI = ['a_stop' => 'P0', 'bo_stop' => 'P0', 'a_mss_exit' => 'P0', 'a_failed' => 'P3', 'a_confirm' => 'P2', 'bo_entry' => 'P2',
+                 'a_tp1' => 'P2', 'a_tp2' => 'P2', 'bo_target' => 'P2', 'bo_be' => 'P2', 'bo_time' => 'P2'];
+         $events = [];
+         foreach ($msgs as $m) {
+@@ -449,11 +402,7 @@
+         }
+         $res = nd_notify($events);
+         echo "notified: {$res['sent']} delivered, {$res['suppressed']} suppressed as duplicate(s)\n";
+-        if (NTFY_TOPIC) {
+-            $ctx = stream_context_create(['http' => ['method' => 'POST', 'timeout' => 10,
+-                'header' => "Title: " . substr(preg_replace('/[^\x20-\x7E]/', '', $subject), 0, 120) . "\r\nTags: chart_with_upwards_trend\r\n", 'content' => $text]]);
+-            @file_get_contents('https://ntfy.sh/' . rawurlencode(NTFY_TOPIC), false, $ctx);
+-        }
++        nd_ntfy_send($subject, $text);   // RC3: guarded by ND_PUSH_DISABLE
+         $lkA = nd_lock('alerts', 10);
+         $cur = nd_read('alerts', ['sent' => []]);
+         // the shared alert log is visible to everyone, so only market events go in it;
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/update.php release/nepse-combined-rc3-20261201-iso1/update.php
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/update.php	2026-12-01 11:55:28.642992215 +0000
++++ release/nepse-combined-rc3-20261201-iso1/update.php	2026-12-01 15:40:42.428961231 +0000
+@@ -1,7 +1,10 @@
+ <?php
+ // Write API used by Claude. Requires the private token (config.php).
+ //  POST (JSON body {"files": {"levels": {...}, "smc": {...}, "journal": [...], "prices": {...}, "config": {...}}})
+-//  GET  ?t=TOKEN&kind=alerts&d=<base64url JSON {"sent":[...], "live":{...}}>  (small hourly mirror)
++//  GET  ?kind=alerts&d=<base64url JSON {"sent":[...], "live":{...}}>  (small hourly mirror)
++// The private token goes in the X-NEPSE-Token HEADER (never in the address: addresses are logged). RC3: every response says exactly what happened:
++//   {ok, status: ok|partial|rejected, written:[...], unchanged:[...], rejected:{files:{name:[reasons]}, levels:{SYM:[reasons]}}, ...}
++//   HTTP 200 = everything accepted; 207 = SOME of it was rejected (read `rejected`); 422 = NOTHING was accepted; 403 bad token; 429 too many failed tokens from this source.
+ require __DIR__ . '/lib.php';
+ // fmt=html: answer as a tiny HTML page (some fetchers only read HTML)
+ function nd_out($data, $code = 200) {
+@@ -14,91 +17,148 @@
+ 
+ // No CORS headers on purpose: this endpoint is for server-to-server and same-origin calls only.
+ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') { http_response_code(204); exit; }
+-if (!nd_token_ok()) nd_out(['error' => 'bad_token'], 403);
++nd_secret_gate('tok');                                   // RC3 (F10): a source that keeps sending wrong tokens is slowed down (429), never everybody
++if (!nd_token_ok()) { nd_secret_fail('tok'); nd_out(['error' => 'bad_token'], 403); }
++nd_secret_ok('tok');
+ 
+ $allowed = ['levels', 'smc', 'journal', 'prices', 'config', 'alerts', 'live', 'portfolio', 'breakouts', 'universe', 'turnover', 'lists', 'market_smc', 'suggest', 'insight_0', 'insight_1', 'insight_2'];
+ 
++/* RC3 (F8): one honest answer for every write branch. $rej = ['files' => [name => reasons], 'levels' => [SYM => reasons]]. Nothing rejected: 200 ok. Something written AND something rejected: 207 partial.
++   Something rejected and nothing written: 422 rejected, or 503 when every reason is a server-side one (busy_try_again, write_failed): the caller should retry. `ok` is true only when nothing was rejected, so a caller that checks only `ok`
++   can never mistake a rejected plan for an applied one. A file appears in `written` ONLY after its lock was held and its write was read back identical (nd_write_verified). */
++function nd_resp($written, $unchanged, $rej, $extra = []) {
++    $rej = array_filter(['files' => $rej['files'] ?? [], 'levels' => $rej['levels'] ?? []]);
++    $status = !$rej ? 'ok' : ($written ? 'partial' : 'rejected'); $code = ['ok' => 200, 'partial' => 207, 'rejected' => 422][$status];
++    if ($status === 'rejected' && empty($rej['levels']) && !empty($rej['files'])) { $srv = true; foreach ($rej['files'] as $r) foreach ((array)$r as $x) if (!in_array($x, ['busy_try_again', 'write_failed'], true)) $srv = false; if ($srv) $code = 503; }
++    nd_out(['ok' => $status === 'ok', 'status' => $status, 'written' => array_values($written), 'unchanged' => array_values($unchanged), 'rejected' => $rej ?: new stdClass()] + $extra + ['at' => date('c')], $code);
++}
++function nd_rej_text($rej) { $o = []; foreach (($rej['files'] ?? []) as $k => $r) $o[] = "$k:" . implode('/', array_slice((array)$r, 0, 3)); foreach (($rej['levels'] ?? []) as $k => $r) $o[] = "level $k:" . implode('/', array_slice((array)$r, 0, 3)); return mb_substr(implode('; ', array_slice($o, 0, 10)), 0, 240); }
++/* verified write: records the file in $done on success, or in $rej as write_failed (never in both) */
++function nd_upd_put(&$done, &$rej, $name, $value, $label = null) { $label = $label ?? $name; if (nd_write_verified($name, $value)) { $done[] = $label; return true; } $rej['files'][$label] = ['write_failed']; return false; }
++
+ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+     $in = json_decode(file_get_contents('php://input'), true);
+-    // Seed / merge breakout history: {"bars_seed": {SYM: {b:[...last 30 bars], e50, e100, n, sec}}, "breakouts_bt": "..."}
++    // Seed / merge breakout history: {"bars_seed": {SYM: {b:[...last 30 bars], e50, e100, n, sec}}, "breakouts": {...}}. ALL of it is validated first; if any part is malformed NOTHING is written.
+     if (is_array($in) && isset($in['bars_seed']) && is_array($in['bars_seed'])) {
+-        $lkB = nd_lock('bars', 15); if (!$lkB) nd_json(['error' => 'busy'], 503);
+-        $bars = nd_read('bars', []); $k = 0;
+-        foreach ($in['bars_seed'] as $sym => $X) {
+-            if (!preg_match('/^[A-Z0-9]{2,12}$/', $sym) || !is_array($X) || !isset($X['b'], $X['e50'], $X['e100'])) continue;
+-            $bars[$sym] = ['b' => array_slice(array_values($X['b']), -30), 'e50' => (float)$X['e50'], 'e100' => (float)$X['e100'], 'n' => (int)($X['n'] ?? 0), 'sec' => (string)($X['sec'] ?? '')]; $k++;
++        $rej = ['files' => []]; $done = []; $clean = [];
++        foreach ($in['bars_seed'] as $sym => $X) { $w = nd_bars_seed_check((string)$sym, $X); if ($w) $rej['files']['bars_seed.' . mb_substr(preg_replace('/[^\w.-]/', '?', (string)$sym), 0, 14)] = $w; else $clean[$sym] = $X; }
++        $bo = null; if (isset($in['breakouts'])) { [$bo, $bw] = nd_shared_validate('breakouts', $in['breakouts']); if ($bw) $rej['files']['breakouts'] = $bw; }
++        if (!$in['bars_seed'] && !isset($in['breakouts'])) $rej['files']['bars_seed'] = ['empty'];
++        if ($rej['files']) { nd_audit('data.update_rejected', '', 'bars_seed: ' . nd_rej_text($rej)); nd_resp([], [], $rej); }   // malformed payload: nothing at all is changed
++        if ($clean) {
++            $lkB = nd_lock('bars', 15); if (!$lkB) { $rej['files']['bars_seed'] = ['busy_try_again']; nd_resp([], [], $rej); }
++            $bars = nd_read('bars', []);
++            foreach ($clean as $sym => $X) $bars[$sym] = ['b' => array_values($X['b']), 'e50' => (float)$X['e50'], 'e100' => (float)$X['e100'], 'n' => (int)($X['n'] ?? 0), 'sec' => (string)($X['sec'] ?? '')];
++            nd_upd_put($done, $rej, 'bars', $bars, 'bars(' . count($clean) . ')'); nd_unlock($lkB);
+         }
+-        nd_write('bars', $bars); nd_unlock($lkB);
+-        if (isset($in['breakouts'])) nd_write('breakouts', $in['breakouts']);
+-        nd_json(['ok' => true, 'seeded' => $k, 'total' => count($bars), 'at' => date('c')]);
++        if ($bo !== null) nd_upd_put($done, $rej, 'breakouts', $bo);
++        if ($done) nd_audit('data.update', '', 'bars_seed: ' . implode(', ', $done) . ($rej['files'] ? ' | rejected ' . nd_rej_text($rej) : ''));
++        elseif ($rej['files']) nd_audit('data.update_rejected', '', 'bars_seed: ' . nd_rej_text($rej));
++        nd_resp($done, [], $rej, ['seeded' => count($clean)]);
+     }
+     // Add/replace or remove single stocks without resending everything
+     if (is_array($in) && isset($in['upsert']) && is_array($in['upsert'])) {
+-        $u = $in['upsert']; $rm = array_map('strtoupper', $in['remove'] ?? []);
+-        if (!nd_lock('analysis', 15)) nd_json(['error' => 'busy'], 503);      // levels / prices / smc: same lock as the website's analysis saves (lock order: analysis, then journal)
+-        $lv = nd_read('levels', ['rows' => []]); $pr = nd_read('prices', ['rows' => []]); $smc = nd_read('smc', []);
+-        // RC2 (H3): every incoming plan row is checked (nd_plan_check); a rejected row never replaces a stored one, and the rejection is audited with its reasons.
++        $u = $in['upsert']; $rm = array_values(array_filter(array_map('strtoupper', array_map('strval', (array)($in['remove'] ?? []))), fn($x) => preg_match('/^[A-Z0-9]{2,12}$/', $x)));
++        $rej = ['files' => [], 'levels' => []]; $done = [];
++        // 1. validate everything first (nothing is read from disk yet)
+         [$newRows, $rejRows] = nd_levels_filter($u['levels_rows'] ?? [], []);
+-        if ($rejRows) nd_levels_audit('levels.rejected', 'update.php upsert: ' . json_encode($rejRows, JSON_UNESCAPED_UNICODE));
+-        if ($rejRows && !$newRows && !$rm && empty($u['prices']) && empty($u['smc']) && empty($u['journal_entry'])) nd_json(['error' => 'plan_rejected', 'rejected' => $rejRows], 422);
++        $rej['levels'] = $rejRows; if ($rejRows) nd_levels_audit('levels.rejected', 'update.php upsert: ' . json_encode($rejRows, JSON_UNESCAPED_UNICODE));
++        $priceIn = [];
++        foreach ((array)($u['prices'] ?? []) as $sym => $rows) {
++            if (!is_string($sym) || !preg_match('/^[A-Z0-9]{2,12}$/', $sym) || !is_array($rows)) { $rej['files']['prices.' . mb_substr(preg_replace('/[^\w.-]/', '?', (string)$sym), 0, 14)] = ['bad_symbol_or_rows']; continue; }
++            $fixed = []; $bad = null;
++            foreach ($rows as $r) { if (!is_array($r)) { $bad = 'row_not_an_object'; break; } if (isset($r['symbol']) && $r['symbol'] !== $sym) { $bad = 'row_symbol_differs_from_key'; break; } $fixed[] = $r + ['symbol' => $sym]; }
++            if ($bad === null) { [$ok, $why] = nd_shared_validate('prices', ['rows' => $fixed]); if ($why) $bad = implode('/', array_slice($why, 0, 2)); }
++            if ($bad !== null) $rej['files']["prices.$sym"] = [$bad]; else $priceIn[$sym] = $fixed;
++        }
++        $smcIn = []; foreach ((array)($u['smc'] ?? []) as $sym => $doc) { [$ok, $why] = nd_shared_validate('smc', [$sym => $doc]); if ($why) $rej['files']["smc." . mb_substr(preg_replace('/[^\w.-]/', '?', (string)$sym), 0, 14)] = $why; else $smcIn[$sym] = $doc; }
++        $journalIn = null; if (isset($u['journal_entry'])) { [$journalIn, $jw] = nd_journal_entry_check($u['journal_entry']); if ($jw) $rej['files']['journal_entry'] = $jw; }
++        $metaIn = []; if (isset($u['levels_meta'])) { [$metaIn, $mw] = nd_levels_meta_check($u['levels_meta']); if ($mw) { $rej['files']['levels_meta'] = $mw; $metaIn = []; } }
++        if (!$newRows && !$rm && !$priceIn && !$smcIn && !$journalIn && !$metaIn) {      // nothing acceptable in the request
++            if ($rej['levels'] || $rej['files']) { nd_audit('data.update_rejected', '', 'upsert: ' . nd_rej_text($rej)); nd_resp([], [], $rej); } nd_resp([], ['levels'], []);
++        }
++        // 2. apply under the lock (checked), each file verified after its write
++        $lkU = nd_lock('analysis', 15); if (!$lkU) { $rej['files']['upsert'] = ['busy_try_again']; nd_audit('data.update_rejected', '', 'upsert: busy'); nd_resp([], [], $rej); }
++        $lv = nd_read('levels', ['rows' => []]); $pr = nd_read('prices', ['rows' => []]); $smc = nd_read('smc', []);
+         $touch = array_merge($rm, array_map(fn($r) => $r['symbol'], $newRows));
+         $lv['rows'] = array_values(array_filter($lv['rows'] ?? [], fn($r) => !in_array($r['symbol'], $touch, true)));
+         foreach ($newRows as $r) $lv['rows'][] = $r;
+-        if (!empty($u['levels_meta']) && is_array($u['levels_meta'])) foreach ($u['levels_meta'] as $k => $v) if ($k !== 'rows') $lv[$k] = $v;
+-        $pt = array_merge($rm, array_keys($u['prices'] ?? []));
++        foreach ($metaIn as $k => $v) $lv[$k] = $v;
++        $pt = array_merge($rm, array_keys($priceIn));
+         $pr['rows'] = array_values(array_filter($pr['rows'] ?? [], fn($r) => !in_array($r['symbol'], $pt, true)));
+-        foreach (($u['prices'] ?? []) as $sym => $rows) foreach ($rows as $r) $pr['rows'][] = $r;
++        foreach ($priceIn as $sym => $rows) foreach ($rows as $r) $pr['rows'][] = $r;
+         foreach ($rm as $sym) unset($smc[$sym]);
+-        foreach (($u['smc'] ?? []) as $sym => $doc) $smc[$sym] = $doc;
+-        if (isset($u['journal_entry']) && is_array($u['journal_entry'])) {
++        $smcNew = array_merge($smc, $smcIn); [$okS, $whyS] = nd_shared_validate('smc', $smcNew);   // the FINAL merged document is validated, not only the fragment
++        $smcOk = !$whyS; if ($whyS) { foreach (array_keys($smcIn) as $k) $rej['files']["smc.$k"] = ['merged_smc_invalid:' . implode('/', array_slice($whyS, 0, 2))]; $smcNew = $smc; foreach ($rm as $sym) unset($smcNew[$sym]); }
++        if ($newRows || $rm || $metaIn) nd_upd_put($done, $rej, 'levels', $lv);
++        if ($priceIn || $rm) nd_upd_put($done, $rej, 'prices', $pr);
++        if ($smcIn && $smcOk || $rm) nd_upd_put($done, $rej, 'smc', $smcNew);
++        nd_unlock($lkU);
++        if ($journalIn) {
+             $lkJ = nd_lock('journal', 10);
+-            $j = nd_read('journal', []); $date = $u['journal_entry']['date'] ?? date('Y-m-d'); $done = false;
+-            foreach ($j as &$day) if (($day['date'] ?? '') === $date) { $day['entries'][] = $u['journal_entry']['entry']; $done = true; }
+-            unset($day);
+-            if (!$done) $j[] = ['date' => $date, 'type' => 'note', 'entries' => [$u['journal_entry']['entry']]];
+-            nd_write('journal', $j); nd_unlock($lkJ);
++            if (!$lkJ) $rej['files']['journal_entry'] = ['busy_try_again'];
++            else { $j = nd_read('journal', []); $date = $journalIn['date']; $dn = false; $full = false;
++                foreach ($j as &$day) if (($day['date'] ?? '') === $date) { if (count((array)($day['entries'] ?? [])) >= 200) $full = true; else $day['entries'][] = $journalIn['entry']; $dn = true; }
++                unset($day);
++                if (!$dn) $j[] = ['date' => $date, 'type' => 'note', 'entries' => [$journalIn['entry']]];
++                if ($full) $rej['files']['journal_entry'] = ['too_many_entries_for_that_day'];
++                else nd_upd_put($done, $rej, 'journal', $j);
++                nd_unlock($lkJ); }
+         }
+-        nd_write('levels', $lv); nd_write('prices', $pr); nd_write('smc', $smc);
+-        nd_levels_audit('levels.update', 'update.php upsert: ' . count($newRows) . ' accepted, ' . count($rejRows) . ' rejected, ' . count($rm) . ' removed');
+-        nd_json(['ok' => true, 'stocks' => count($lv['rows']), 'removed' => $rm, 'upserted' => array_map(fn($r) => $r['symbol'], $newRows), 'rejected' => $rejRows, 'at' => date('c')]);
++        nd_audit('data.update', '', 'upsert: ' . count($newRows) . ' plan row(s) accepted, ' . count($rm) . ' removed, prices ' . count($priceIn) . ', smc ' . count($smcIn) . ($journalIn ? ', journal entry' : '') . ' | written ' . implode(',', $done) . ($rej['levels'] || $rej['files'] ? ' | rejected ' . nd_rej_text($rej) : ''));
++        if (in_array('levels', $done, true)) nd_levels_audit('levels.update', 'update.php upsert: ' . count($newRows) . ' accepted, ' . count($rejRows) . ' rejected, ' . count($rm) . ' removed');
++        nd_resp(array_unique($done), [], $rej, ['stocks' => count($lv['rows']), 'removed' => $rm, 'upserted' => array_map(fn($r) => $r['symbol'], $newRows)]);
+     }
+-    if (!is_array($in) || !isset($in['files']) || !is_array($in['files'])) nd_json(['error' => 'bad_body'], 400);
+-    $done = [];
++    if (!is_array($in) || !isset($in['files']) || !is_array($in['files'])) nd_json(['ok' => false, 'status' => 'rejected', 'error' => 'bad_body'], 400);
++    $done = []; $unchanged = []; $rej = ['files' => [], 'levels' => []]; $note = [];
+     foreach ($in['files'] as $name => $value) {
+-        if (!in_array($name, $allowed, true)) continue;
+-        $lkN = in_array($name, ['levels', 'prices', 'smc'], true) ? nd_lock('analysis', 15) : ($name === 'lists' ? nd_lock('lists', 10) : null);
+-        if (in_array($name, ['levels', 'prices', 'smc', 'lists'], true) && !$lkN) continue;      // busy: this file is skipped, and not reported as written
+-        if ($name === 'levels' && is_array($value)) {   // RC2 (H3): same plan checks as every other levels writer; invalid rows keep the stored row
+-            [$okRows, $rej] = nd_levels_filter($value['rows'] ?? [], nd_read('levels', ['rows' => []])['rows'] ?? []);
+-            $value['rows'] = $okRows; if ($rej) { nd_levels_audit('levels.rejected', 'update.php files.levels: ' . json_encode($rej, JSON_UNESCAPED_UNICODE)); $in['_rejected_levels'] = $rej; }
+-            nd_levels_audit('levels.update', 'update.php files.levels: ' . count($okRows) . ' rows kept/accepted, ' . count($rej) . ' rejected');
++        if (!in_array($name, $allowed, true)) { $rej['files'][(string)$name] = ['unknown_file']; continue; }   // visible to the caller (it used to be skipped silently)
++        $lkN = null; $lockName = in_array($name, ['levels', 'prices', 'smc'], true) ? 'analysis' : (in_array($name, ['lists', 'config'], true) ? $name : null);
++        if ($lockName) { $lkN = nd_lock($lockName, $lockName === 'analysis' ? 15 : 10); if (!$lkN) { $rej['files'][$name] = ['busy_try_again']; continue; } }   // no lock, no read, no write
++        $skip = function ($why) use (&$rej, $name, &$lkN) { $rej['files'][$name] = (array)$why; if ($lkN) nd_unlock($lkN); };
++        if ($name === 'smc' && !empty($in['merge_smc']) && is_array($value)) $value = array_merge(nd_read('smc', []), $value);   // validate the FINAL merged document
++        [$clean, $why] = nd_shared_validate($name, $value); if ($why) { $skip($why); continue; }
++        if ($name === 'levels') {   // same plan checks as every other levels writer; invalid rows keep the stored row
++            $stored = nd_read('levels', ['rows' => []]);
++            [$okRows, $rl, $acc] = nd_levels_filter($value['rows'] ?? [], $stored['rows'] ?? []);
++            if ($rl) { $rej['levels'] += $rl; nd_levels_audit('levels.rejected', 'update.php files.levels: ' . json_encode($rl, JSON_UNESCAPED_UNICODE)); }
++            if ($rl && $acc === 0) { $skip(['all_rows_rejected']); continue; }   // nothing acceptable: the document is not written at all
++            $value['rows'] = $okRows; $note[] = "levels(" . $acc . " accepted)";
+         }
+-        if ($name === 'smc' && !empty($in['merge_smc'])) $value = array_merge(nd_read('smc', []), $value);
+         if ($name === 'config' && is_array($value)) { $old = nd_read('config', []); if (isset($old['alert_emails']) && !isset($value['alert_emails'])) $value['alert_emails'] = $old['alert_emails']; }
+-        if ($name === 'lists' && is_array($value)) { $old = nd_read('lists', []); if (($old['updated'] ?? '') > ($value['updated'] ?? '')) { nd_unlock($lkN); continue; } }   // newer edit on the website wins
+-        nd_write($name, $value); $done[] = $name; nd_unlock($lkN);
++        if ($name === 'lists' && is_array($value)) { $old = nd_read('lists', []); if (($old['updated'] ?? '') > ($value['updated'] ?? '')) { $skip(['older_than_the_stored_list']); continue; } }   // newer edit on the website wins (and the caller is told)
++        if (json_encode(nd_public($name, $value)) === json_encode(nd_read($name, null))) { $unchanged[] = $name; if ($lkN) nd_unlock($lkN); continue; }   // identical to what is stored: not "written"
++        nd_upd_put($done, $rej, $name, $value); if ($lkN) nd_unlock($lkN);
+     }
+-    nd_json(['ok' => true, 'written' => $done, 'rejected_levels' => $in['_rejected_levels'] ?? new stdClass(), 'at' => date('c')]);
++    if ($done) nd_audit('data.update', '', 'files: ' . implode(', ', $done) . ($note ? ' [' . implode(' ', $note) . ']' : '') . ($rej['files'] || $rej['levels'] ? ' | rejected ' . nd_rej_text($rej) : ''));
++    elseif ($rej['files'] || $rej['levels']) nd_audit('data.update_rejected', '', 'files: ' . nd_rej_text($rej));
++    if ($done && in_array('levels', $done, true)) nd_levels_audit('levels.update', 'update.php files.levels: ' . implode(' ', $note));
++    nd_resp($done, $unchanged, $rej);
+ }
+ 
+ if (($_GET['kind'] ?? '') === 'alerts') {
+     $raw = base64_decode(strtr($_GET['d'] ?? '', '-_', '+/'));
+     $d = json_decode($raw ?: '', true);
+-    if (!is_array($d)) nd_out(['error' => 'bad_data'], 400);
+-    $lkA = nd_lock('alerts', 10);
++    if (!is_array($d)) nd_out(['ok' => false, 'status' => 'rejected', 'error' => 'bad_data'], 400);
++    $lkA = nd_lock('alerts', 10); if (!$lkA) nd_out(['ok' => false, 'status' => 'rejected', 'error' => 'busy_try_again', 'rejected' => ['alerts' => ['busy_try_again']]], 503);
+     $cur = nd_read('alerts', ['sent' => []]);
+-    $seen = [];
++    $seen = []; $added = 0; $ignored = 0;
+     foreach ($cur['sent'] as $a) $seen[($a['date'] ?? '') . '|' . ($a['symbol'] ?? '') . '|' . ($a['rule'] ?? '')] = true;
+     foreach (array_slice((array)($d['sent'] ?? []), 0, 200) as $a) {
+-        if (!is_array($a) || !is_string($a['date'] ?? null) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $a['date']) || !is_string($a['symbol'] ?? null) || !preg_match('/^[A-Z0-9]{2,12}$/', $a['symbol']) || !is_string($a['rule'] ?? null) || !preg_match('/^[a-z0-9_]{2,40}$/', $a['rule'])) continue;   // RC2: malformed alert records are ignored
++        if (!is_array($a) || !is_string($a['date'] ?? null) || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $a['date']) || !is_string($a['symbol'] ?? null) || !preg_match('/^[A-Z0-9]{2,12}$/', $a['symbol']) || !is_string($a['rule'] ?? null) || !preg_match('/^[a-z0-9_]{2,40}$/', $a['rule'])) { $ignored++; continue; }   // malformed alert records are ignored, and counted
+         $k = ($a['date'] ?? '') . '|' . ($a['symbol'] ?? '') . '|' . ($a['rule'] ?? '');
+-        if (!isset($seen[$k])) { $cur['sent'][] = $a; $seen[$k] = true; }
++        if (!isset($seen[$k])) { $cur['sent'][] = $a; $seen[$k] = true; $added++; }
+     }
+     $cut = date('Y-m-d', time() - 15 * 86400);
+     $cur['sent'] = array_values(array_filter($cur['sent'], fn($a) => ($a['date'] ?? '') >= $cut));
+-    nd_write('alerts', $cur); nd_unlock($lkA);
+-    if (isset($d['live']) && is_array($d['live'])) nd_write('live', $d['live']);
+-    nd_out(['ok' => true, 'alerts' => count($cur['sent']), 'live_saved' => isset($d['live'])]);
++    $rejA = []; $alertsOk = nd_write_verified('alerts', $cur); nd_unlock($lkA);
++    if (!$alertsOk) { $rejA['alerts'] = ['write_failed']; $added = 0; }
++    $liveSaved = false; $rejLive = [];
++    if (isset($d['live'])) { [$lv2, $why] = nd_shared_validate('live', $d['live']); if ($why) $rejLive['live'] = $why; elseif (nd_write_verified('live', $lv2)) $liveSaved = true; else $rejLive['live'] = ['write_failed']; }
++    $rejAll = $rejA + $rejLive;
++    nd_audit($alertsOk || $liveSaved ? 'data.update' : 'data.update_rejected', '', "alerts mirror: $added added, $ignored ignored" . ($liveSaved ? ', live saved' : '') . ($rejAll ? ' | rejected ' . implode(',', array_keys($rejAll)) : ''));
++    $status = ($ignored || $rejAll) ? ((!$alertsOk && !$liveSaved) ? 'rejected' : 'partial') : 'ok';
++    nd_out(['ok' => $status === 'ok', 'status' => $status, 'alerts' => count($cur['sent']), 'added' => $added, 'ignored_records' => $ignored, 'live_saved' => $liveSaved, 'rejected' => $rejAll ?: new stdClass()], ['ok' => 200, 'partial' => 207, 'rejected' => 503][$status]);
+ }
+ 
+ if (($_GET['kind'] ?? '') === 'lists') nd_out(['ok' => true, 'lists' => nd_read('lists', null)]);
+@@ -117,7 +177,8 @@
+         'missing' => array_values(array_diff($syms, $found)),
+         'sample' => array_slice(array_intersect_key($p['ltp'] ?? [], array_flip($syms)), 0, 5, true),
+         'files' => array_map(fn($f) => basename($f) . ' ' . round(filesize($f) / 1024) . 'KB ' . date('Y-m-d H:i', filemtime($f)), glob(NEPSE_DATA . '/*.json')),
+-        'php' => PHP_VERSION, 'calendar' => nd_cal_provenance(), 'data_exposure' => nd_data_exposure(), 'push_subject_configured' => nd_push_subject() !== '', 'daily_rejections_recent' => array_slice((array)nd_read('daily_ingest_log', []), -10)]);   // RC2 diagnostics
++        'php' => PHP_VERSION, 'calendar' => nd_cal_provenance(), 'data_exposure' => nd_data_exposure(), 'push_subject_configured' => nd_push_subject() !== '', 'daily_rejections_recent' => array_slice((array)nd_read('daily_ingest_log', []), -10),
++        'daily_integrity_quarantined' => array_keys(nd_daily_integrity()), 'mail' => ['disabled' => nd_mail_disabled()], 'push' => ['disabled' => nd_push_disabled(), 'subject_configured' => nd_push_subject() !== '', 'identity_ok' => nd_push_identity_ok()]]);   // RC2/RC3 diagnostics: facts only, no secret, no path
+ }
+ 
+ nd_out(['ok' => true, 'ping' => 'NEPSE Desk update endpoint is reachable']);
+diff -ru -x MANIFEST.txt -x SHA256SUMS /home/claude/rc2/release/nepse-combined-rc2-20261201/users.php release/nepse-combined-rc3-20261201-iso1/users.php
+--- /home/claude/rc2/release/nepse-combined-rc2-20261201/users.php	2026-12-01 11:50:59.085774705 +0000
++++ release/nepse-combined-rc3-20261201-iso1/users.php	2026-12-01 14:25:55.691599907 +0000
+@@ -141,6 +141,20 @@
+ 
+ /* ---- sessions ------------------------------------------------------------ */
+ function nd_sessions() { $s = nd_read('sessions', []); return is_array($s) ? $s : []; }
++/* RC3: end every session of $uid, except the one this very request is using when it belongs to $uid (changing your own password keeps you signed in on this device).
++   Returns the number ended, or FALSE when it could not be done safely: the session file is NEVER changed without the lock, and a failed write or a read-back that still shows a revoked session returns FALSE. */
++function nd_sessions_revoke($uid) {
++    $cur = (string)($_COOKIE['nepse_sess'] ?? ''); $lk = nd_lock('sessions', 5);
++    if (!$lk) { error_log('nd_sessions_revoke: the session file is busy; nothing changed'); return false; }
++    try {
++        $s = nd_sessions(); $gone = [];
++        foreach ($s as $k => $v) if (($v['uid'] ?? '') === $uid && $k !== $cur) { unset($s[$k]); $gone[] = $k; }
++        if (!$gone) return 0;
++        if (!nd_write('sessions', $s ?: new stdClass())) { error_log('nd_sessions_revoke: write failed'); return false; }
++        $after = nd_sessions(); foreach ($gone as $k) if (isset($after[$k])) { error_log('nd_sessions_revoke: read-back still shows a revoked session'); return false; }
++        return count($gone);
++    } finally { nd_unlock($lk); }
++}
+ function nd_session_start($uid) {
+     $sid = bin2hex(random_bytes(16)); $now = time();
+     $lk = nd_lock('sessions');
+@@ -191,7 +205,7 @@
+     $rec = $uid === 'system' ? null : nd_user($uid);
+     $e = ['at' => date('c'), 'uid' => $uid, 'user' => $rec['username'] ?? $uid,
+           'action' => (string)$action, 'target' => (string)$target,
+-          'detail' => mb_substr((string)$detail, 0, 300), 'ip' => $_SERVER['REMOTE_ADDR'] ?? ''];
++          'detail' => mb_substr((string)$detail, 0, 300), 'ip' => nd_client_ip()];   // RC3: the real client behind a trusted proxy, not the proxy
+     $prev = $log['items'] ? (end($log['items'])['h'] ?? '') : ('audit:' . $m);
+     $e['h'] = sha1($prev . '|' . json_encode($e, JSON_UNESCAPED_UNICODE));
+     $log['items'][] = $e;
+@@ -371,6 +385,8 @@
+     $u = nd_user_by_login($login);
+     if (!$u || empty($u['active']) || !password_verify($password, (string)$u['hash'])) {
+         nd_login_fail($login); sleep(1);
++        // RC3 (F10): failed sign-ins are audited (at most 20 lines per source per hour, so the log cannot be flooded). The typed name is NOT written: people sometimes type a password into that box.
++        if (function_exists('nd_audit') && nd_rate_allow('loginaudit', nd_client_id(), 20, 3600)) nd_audit('auth.login_failed', '', 'source ' . substr(nd_client_id(), 0, 8) . ($u && empty($u['active']) ? ' (account disabled)' : ''));
+         return ['error' => 'Wrong username or password.'];
+     }
+     nd_login_ok($login);
+@@ -381,10 +397,14 @@
+ function nd_user_set_password($uid, $password) {
+     $u = nd_user($uid); if (!$u) return ['error' => 'No such person.'];
+     if (strlen($password) < 8) return ['error' => 'Password must be at least 8 characters.'];
++    // RC3: the other sign-ins are ended FIRST. If that cannot be done safely the password is NOT changed (never a new password with old sessions still alive and no word of it).
++    if (nd_sessions_revoke($uid) === false) return ['error' => 'The other sign-ins of this account could not be ended right now, so the password was not changed. Try again in a moment.', 'code' => 'sessions_not_revoked'];
+     $u['hash'] = password_hash($password, PASSWORD_DEFAULT); $u['must_change'] = false;
+     nd_user_put($u);
++    $chk = nd_user($uid); if (!$chk || !hash_equals((string)$chk['hash'], (string)$u['hash'])) return ['error' => 'The new password could not be saved. Nothing was changed; try again.', 'code' => 'not_saved'];   // nd_user_put swallows a busy lock
+     if ($uid === 'u1') nd_write('auth', ['hash' => $u['hash'], 'set' => date('c')]);   // keep the old gate in step
+-    return ['ok' => true];
++    $again = nd_sessions_revoke($uid);   // a sign-in made with the old password while we were saving
++    return $again === false ? ['ok' => true, 'warning' => 'other_sessions_may_remain'] : ['ok' => true];
+ }
+ /* what may be shown about a person — never the hash */
+ function nd_user_public($u) {
