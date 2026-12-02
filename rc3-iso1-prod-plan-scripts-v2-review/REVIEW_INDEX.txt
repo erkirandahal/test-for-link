@@ -1,0 +1,25 @@
+REVIEW_INDEX.txt - RC3 ISO1 production plan scripts v2 (review directory)
+Original archive: rc3-iso1-prod-plan-scripts-v2.tar.gz
+Original archive SHA-256: 7a73371e1ee05b8488953a8104389775b8cdd6ff8707662ed663131fd770cec7
+Files are the archive contents, extracted verbatim; the archive's single top-level folder was removed so SHA256SUMS verifies in place (sha256sum -c SHA256SUMS). Archive file modes were all 0644; nothing was executed.
+REVIEW_INDEX.txt itself is not part of the archive and is not listed in SHA256SUMS.
+
+size_bytes  sha256  file
+1335  40a0d4daf09bcf47b2dac3b2e68ec2c64bc44a37eaf6c27b089b805d7e8b09e3  SHA256SUMS
+471  a4a8b4f0b8c3a63f5090bab6894cf7af02e6b425265a19939a7dc8741ea7e3e8  approved.env
+6586  9ae2e3e04f0606c128bc08401fa8c52fccb5350a7274c0caa41fc7d8b8bf0b60  backup.sh
+7960  94b955af30dce4fed83ad51edb9d4684713d57de8b8f7bdde8ccb858eab47900  cfg_facts.php
+15681  334526416547e0b38dd185d8f96a57b54267ff1aa53f141415bc2ee70bbc7b5d  common.sh
+6848  c666a451a719cda5db535c9c5d68ed0c5b7a137b84b2f7278d96ed721c8ed8c4  cron_classify.sh
+7213  dfed06331ad52b40feabd26b391411d6d7f21825134edd04f243b9fbc52bb08d  deploy.sh
+2736  64464e73c899aa0e33719efe00bb17899ece5375996b8db384745da8b42b6c6d  errlog.sh
+693  8bf6725ba9770b890483bf2f7d7cb185311aa53dae81492b8a22df3a79db3576  export_daily.sh
+844  e9d9d4babb9b324f97db57d4fdeb88435ebc6c60ed1399528f80dbdadad03368  inspect_config.sh
+3549  764088df81304dc7b1e7695d7a72528448d011a606e7790a72acd5c82aa64d02  local_prep.sh
+1435  388ed4814a91657571faf7e5f2a9bd4ad1a7b1c0a8b11b13defb4e019e72c164  php_facts.sh
+1308  4187b6566b0a16dda8229669d643883065454f288d4abd4771208c69d6a363fb  preflight.sh
+4075  a51b7273feac5ccbf1e703f76831682bdea7b6b862e6107b6531b4a5c11db9a0  readiness.sh
+3520  e1078d3ff78d9ab7fb578e510eade6fe13db47b2b58e223e05461a8bfeb18d99  reopen.sh
+5964  01897eb2f308a7050d098e3d4051dca9d5d8d49001493bd7a470f62eaaf6f895  rollback.sh
+3674  1eca8a59e86bcda29afd0c17df4b3308e9fd5b2f6843d746adf21fb3430f5bfd  rsh_def.sh
+3204  defce183715dfb031256bd738b3f0e27e3f221372dfd4d47e62aa5568c714215  stage.sh
