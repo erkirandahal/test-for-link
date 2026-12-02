@@ -1,0 +1,764 @@
+RC3 ISO1 production plan scripts v2 - TESTS review copy
+REVIEW COPY - extraction and documentation only. Nothing was executed from this archive.
+
+Source archive: rc3-iso1-prod-plan-scripts-v2-tests.tar.gz
+Archive SHA-256: c0460529e77aa5d82d75023c1c1e7cbe3b83d16252a5aa55a510f2185ef023a5
+Archive size: 16967 bytes
+Entries: 19 (17 regular files, 2 directories)
+
+ARCHIVE INVENTORY (tar order)
+type mode size mtime(UTC) sha256 path
+dir  0755 0 1796193744 - tests
+file 0644 2390 1796193116 bc817f2ee83cdb46f221a385e210e1eeeecc6064e987fd7284b72885f8fc33f4 tests/env.sh
+file 0755 228 1796191675 13ccddbfac615553866f1f3af2d4bacdbf7977184bbae29251fa1b09ad320584 tests/make_sums.sh
+dir  0755 0 1796193103 - tests/shim
+file 0755 205 1796193103 e3e0f0d57c0a16e4cf4c5e0875a8117e8d077dd0a27692c26cec5deccdf2cec9 tests/shim/crontab
+file 0755 216 1796191675 f80a324590a19c8f7fa7bb935d0cbbf4ae89d641660c4bd686ebb163ea581180 tests/shim/date
+file 0755 369 1796191772 55ca85490b283fc151eaf28ed862e738cf24a6cd024d1b2d8ee73ee97d5b95b6 tests/shim/mv
+file 0755 225 1796191675 d063cba6e1581d59e691beafc3813c9130d1089332e5398f06f38d85ecf2dc9b tests/shim/ssh
+file 0755 367 1796191772 1181afa835ac4f4470d2a7cc1031f112dc5c0fbe37dc79a5afac80ce7d41f401 tests/shim/tar
+file 0644 2441 1796192430 41404d412878a54900b98c893ecd8167c256bb9bf62ec2e5734610fadfd11635 tests/steps.sh
+file 0755 926 1796191690 d2c84d04498527134549b780da345f5aeee85dccfbde598af26b6b6af412954e tests/t00_happy.sh
+file 0755 3898 1796193744 ad811c9ab718a4c5cc54f2f568792ff547b7a96449f37cef0cbcde6f0ca6dd07 tests/t10_identity.sh
+file 0644 3572 1796191887 509946899ce9b9d1bd4bd7305a8cac226e69fe2790a7fa31f7a7ead3f197b04e tests/t20_interrupt.sh
+file 0644 5672 1796192750 086f0614c84b0ed3437ebf35034a2c0882dbc277f5f91a689d989017d9f607aa tests/t30_datachange.sh
+file 0644 6554 1796192750 a452996fd38f81b985e08b6e20ebae652670a0c920d8610b85df226298606244 tests/t40_deploy.sh
+file 0644 3921 1796193042 4b9853671ed97adcfd8d1e8d848433f7d9a0f484931846ca90e57e18b18faf64 tests/t50_integrity.sh
+file 0644 5309 1796193063 ede8d3c94e0207efa48164a54fa80108cf662692fbb71151dabc9958ac156724 tests/t60_config.sh
+file 0644 4575 1796193116 6bdd6bdd6a1b36376b8b5c623874783ab5886d73db540637ebe3494b3dc43911 tests/t70_readiness.sh
+file 0644 11494 1796193497 c4029c50998a12f0c6f1db826812b69dd9160ec8cb4f2a46fc57db763ff9aecc tests/t80_misc.sh
+
+File markers: BEGIN FILE / END FILE lines carry the path, size in bytes and SHA-256. Content between them is the exact original bytes.
+If an original file has no trailing newline, one separator newline is added before the END marker and the BEGIN line says so; size and SHA-256 always refer to the original.
+
+TEST RESULTS RECORDED DURING THE ORIGINAL RUN (not re-run for this review copy; re-running would execute the scripts, which this task forbids)
+Full-suite loop, last run in the session (each line is the harness's own RESULT line; T10 shown after its one stale-message fix):
+  t00_happy        RESULT: 11 passed, 0 failed
+  t10_identity     RESULT: 24 passed, 0 failed   (first run: 23 passed, 1 failed - test expected an older refusal wording 'missing or not canonical'; script refused correctly with 'APP is not canonical'; test pattern changed to 'not canonical')
+  t20_interrupt    RESULT: 23 passed, 0 failed
+  t30_datachange   RESULT: 28 passed, 0 failed
+  t40_deploy       RESULT: 33 passed, 0 failed
+  t50_integrity    RESULT: 22 passed, 0 failed
+  t60_config       RESULT: 34 passed, 0 failed
+  t70_readiness    RESULT: 30 passed, 0 failed
+  t80_misc         RESULT: 81 passed, 0 failed
+  Total: 286 passed, 0 failed
+Expected results: every check passes; each check's description and expected refusal/acceptance text is in the test source below (ok/bad/chk calls).
+Test group names: T00 happy path, T10 identity and paths, T20 interruption, T30 data changing, T40 deploy/rollback mixed-version observer, T50 integrity, T60 config inspection, T70 daily-history readiness, T80 time gate / stage / binding / cron / error log / php facts / local prep.
+Fixtures and synthetic trees: built by env.sh (mk_bundle, mk_tree) and steps.sh (setup) in sandbox users ndta/ndtb under /home/ndta; shims in tests/shim replace ssh, date, tar, mv, crontab. Their sources are included below.
+Skipped tests: no skip statements exist in the test sources. Known coverage limit: tests ran as root with sandbox users; permission-denied cases that root bypasses are not exercised for root itself.
+Actual per-check output: only the T80 run output was saved to disk; it is included verbatim below. Full per-check output for T00-T70 was not saved (only the RESULT lines above were captured).
+
+===== BEGIN ACTUAL OUTPUT: t80_misc.sh (final run, saved as /tmp/t80.out) =====
+== T80 time gate, stage, binding, preflight, cron, error log, php facts, local prep ==
+  PASS  backup refused at Wed 12:00 NPT
+  PASS  an override variable is ignored (none exists)
+  PASS  Wed 10:40 NPT refused (the operation would run into 10:50)
+  PASS  Fri 15:45 NPT allowed
+  PASS  Fri 15:35 NPT refused
+  PASS  Sun 12:00 NPT allowed (window is Mon-Fri)
+  PASS  Wed 10:15 NPT allowed (finishes well before 10:50)
+  PASS  Sat allowed
+  PASS  stage
+  PASS  deploy refused at Wed 12:00 NPT
+  PASS  refused deploy leaves site open, no lock, nothing closed
+  PASS  deploy: override variable ignored
+  PASS  no script references an override variable
+  PASS  a wrong release archive is refused BEFORE extraction
+  PASS  nothing was extracted
+  PASS  a user-owned PHP binary is refused
+  PASS  PHP version mismatch refused
+  PASS  stage OK again
+  PASS  staging twice refused
+  PASS  deploy refuses when APP is a different directory (new inode) than the one backed up
+  PASS  rollback refuses too
+  PASS  original directory: deploy OK
+  PASS  rollback
+  PASS  a baseline file changed since the backup => refused while open, nothing closed
+  PASS  a NEW code file since the backup => refused (found after closing), site reopened
+  PASS  site reopened after that refusal
+  PASS  config.php permission change since the backup => refused
+  PASS  config.php EDIT since the backup (authorization 2) is allowed
+  PASS  config.php edit preserved by the deploy
+  PASS  rollback
+  PASS  preflight: modified baseline file detected
+  PASS  mark prints a state token
+  PASS  no change: continuity intact, clean
+  PASS  appended notice counted
+  PASS  appended fatal error detected (exit non-zero)
+  PASS  log text is never printed
+  PASS  rotation (new inode) => continuity BROKEN, verdict UNVERIFIED (not a pass)
+  PASS  rotation reported as BROKEN
+  PASS  copytruncate + regrowth beyond the old size (same inode, larger) => detected by fingerprints
+  PASS  truncation => detected
+  PASS  in-place rewrite of the head => detected
+  PASS  restored original: intact again
+  PASS  missing log => UNAVAILABLE (not a pass)
+  PASS  symlinked log refused
+  PASS  a log outside the account home refused
+bash: line 13: /home/ndta/bin/secret_wrapper.sh: Permission denied
+  PASS  direct CLI scan job recognized with PHP binary and version
+  PASS  curl with header token classified as compatible
+  PASS  ?t= caller classified as incompatible
+  PASS  wrapper script discovered
+  PASS  nested wrapper (2 levels) discovered
+  PASS  unreadable wrapper reported UNCLASSIFIED, separately
+  PASS  $VAR command reported UNCLASSIFIED
+  PASS  bash -c reported UNCLASSIFIED
+  PASS  unrelated jobs counted, not listed
+  PASS  unclassified entries make the report INCOMPLETE (not a pass)
+  PASS  schedule check: every-minute job fires in window
+  PASS  schedule check: Jan-1 job does not
+  PASS  schedule check: name-based field is 'unknown', not guessed
+  PASS  no leak of: CANARY_TOKEN_HDR
+  PASS  no leak of: CANARY_TOKEN_CRON
+  PASS  no leak of: CANARY_TOKEN_QS
+  PASS  no leak of: CANARY_WRAPPER_BODY
+  PASS  no leak of: CANARY_INLINE
+  PASS  no leak of: CANARY_COMMENT
+  PASS  no leak of: canary.person
+  PASS  no leak of: https://
+  PASS  no leak of: trade.kiran
+  PASS  no leak of: */3
+  PASS  no leak of: */5
+  PASS  no leak of: mon-fri
+  PASS  no leak of: run_scan
+  PASS  no leak of: inner.sh
+  PASS  no leak of: outer.sh
+  PASS  no leak of: MAILTO
+  PASS  no leak of: X-NEPSE
+  PASS  no schedule fields in the output
+  PASS  no readable crontab => not a pass
+  PASS  php_facts runs
+  PASS  reports the PHP version
+  PASS  php_facts prints no secrets
+  PASS  tampered archive stops local_prep BEFORE any extraction (no work dir created)
+
+RESULT: 81 passed, 0 failed
+===== END ACTUAL OUTPUT =====
+
+
+===== BEGIN FILE: tests/env.sh | size=2390 | sha256=bc817f2ee83cdb46f221a385e210e1eeeecc6064e987fd7284b72885f8fc33f4 | mode=0644 =====
+# sourced by every test: builds a test bundle (only approved.env differs) and the synthetic account tree
+T=/home/claude/rc3/v2
+SRC=$T/bundle; TB=$T/work/tb; DL=$T/work/dl
+export TEST_USER=ndta SHIM_PATH="$T/tests/shim:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+export PATH="$T/tests/shim:$PATH"
+SAT_NOON=$(/usr/bin/date -u -d '2026-12-05 06:15:00' +%s)     # Saturday 12:00 NPT: outside the session window
+WED_NOON=$(/usr/bin/date -u -d '2026-12-02 06:15:00' +%s)     # Wednesday 12:00 NPT: inside the window
+export FAKE_NOW=$SAT_NOON
+HOMEA=/home/ndta; APP=$HOMEA/site/nepse; BKROOT=$HOMEA/deploy-backups
+mk_bundle() {
+  rm -rf "$TB"; cp -r "$SRC" "$TB"
+  cat > "$TB/approved.env" <<EOT
+APPROVED_ACCOUNT=ndta
+APPROVED_APP=$APP
+APPROVED_BKROOT=$BKROOT
+MIN_DRAIN_SECONDS=1
+BASE_SHA=7ab97f451715c4f06fcebbda9459a9406a07116efc56b5f9c0ec65c2f3b14a4f
+ISO_SHA=0942c6ec76db1b1ce95d03991dd4910a91cd75fa033f7fc8b6378398f4c8f15f
+BASE_TGZ_NAME=nepse-combined-20261130.tar.gz
+ISO_TGZ_NAME=nepse-combined-rc3-20261201-iso1.tar.gz
+BASE_REL=nepse-combined-20261130
+ISO_REL=nepse-combined-rc3-20261201-iso1
+EOT
+  PLAN_ROOT_SHA=$($T/tests/make_sums.sh "$TB")
+}
+mk_tree() {   # fresh synthetic production tree owned by ndta: the real baseline release + config.php + .user.ini + runtime data
+  rm -rf $HOMEA/site $HOMEA/deploy-backups; runuser -u ndta -- bash -c "
+    set -e; mkdir -p $HOMEA/site; tar -xzf $DL/nepse-combined-20261130.tar.gz -C $HOMEA/site --no-same-owner; mv $HOMEA/site/nepse-combined-20261130 $APP
+    rm -f $APP/SHA256SUMS
+    printf '<?php\n// synthetic test config\ndefine(\"NEPSE_SECRET\",\"CANARY_SECRET_VALUE_123\");\ndefine(\"NEPSE_TOKEN\",\"CANARY_TOKEN_VALUE_456\");\ndefine(\"NEPSE_SETUP\",\"s\");\ndefine(\"ALERT_EMAIL\",\"canary.person@example.invalid\");\ndefine(\"NEPSE_DATA\", __DIR__.\"/data\");\n' > $APP/config.php
+    printf 'display_errors=0\n' > $APP/.user.ini; chmod 640 $APP/config.php
+    mkdir -p $APP/data/daily
+    echo '{}' > $APP/data/prices_cache.json; echo 'deny from all' > $APP/data/.htaccess
+    touch $APP/error_log"
+  for s in AAA BBB CCC; do printf '{"symbol":"%s","b":[["2026-11-01",100,105,99,104,1000],["2026-11-02",104,108,103,107,1200]]}' $s > $APP/data/daily/$s.json; chown ndta:ndta $APP/data/daily/$s.json; done
+  # baseline-all.sha256 lists 20 files incl. SHA256SUMS? (the release's own SHA256SUMS lists the 20 app files)
+}
+===== END FILE: tests/env.sh =====
+
+===== BEGIN FILE: tests/make_sums.sh | size=228 | sha256=13ccddbfac615553866f1f3af2d4bacdbf7977184bbae29251fa1b09ad320584 | mode=0755 =====
+#!/bin/bash
+# usage: make_sums.sh <bundle dir>   -> writes SHA256SUMS for every file except itself
+set -euo pipefail; cd "$1"; rm -f SHA256SUMS; sha256sum $(ls | LC_ALL=C sort) > SHA256SUMS; sha256sum SHA256SUMS | cut -d' ' -f1
+===== END FILE: tests/make_sums.sh =====
+
+===== BEGIN FILE: tests/shim/crontab | size=205 | sha256=e3e0f0d57c0a16e4cf4c5e0875a8117e8d077dd0a27692c26cec5deccdf2cec9 | mode=0755 =====
+#!/bin/bash
+# TEST-ONLY: serves a synthetic crontab from $CRON_FILE
+[ "$1" = "-l" ] || exit 1
+[ -n "${CRON_FILE:-}" ] && [ -f "$CRON_FILE" ] || { echo "no crontab for test" >&2; exit 1; }
+cat "$CRON_FILE"
+===== END FILE: tests/shim/crontab =====
+
+===== BEGIN FILE: tests/shim/date | size=216 | sha256=f80a324590a19c8f7fa7bb935d0cbbf4ae89d641660c4bd686ebb163ea581180 | mode=0755 =====
+#!/bin/bash
+# TEST-ONLY: pins "now" for the time gate only (date -u +%s); everything else is the real date.
+if [ -n "${FAKE_NOW:-}" ] && [ "$*" = "-u +%s" ]; then echo "$FAKE_NOW"; exit 0; fi
+exec /usr/bin/date "$@"
+===== END FILE: tests/shim/date =====
+
+===== BEGIN FILE: tests/shim/mv | size=369 | sha256=55ca85490b283fc151eaf28ed862e738cf24a6cd024d1b2d8ee73ee97d5b95b6 | mode=0755 =====
+#!/bin/bash
+# TEST-ONLY fault injection: HANG_MV_AT=<n> hangs forever on the n-th rename of a *.deploytmp.* file (the test then kill -9s the shell).
+case "$*" in *.deploytmp.*) if [ -n "${HANG_MV_AT:-}" ]; then c=$(( $(cat /tmp/mvcount 2>/dev/null || echo 0) + 1 )); echo $c > /tmp/mvcount; [ "$c" -ne "$HANG_MV_AT" ] || exec sleep 600; fi;; esac
+exec /usr/bin/mv "$@"
+===== END FILE: tests/shim/mv =====
+
+===== BEGIN FILE: tests/shim/ssh | size=225 | sha256=d063cba6e1581d59e691beafc3813c9130d1089332e5398f06f38d85ecf2dc9b | mode=0755 =====
+#!/bin/bash
+# TEST-ONLY stand-in for ssh: runs the received stream as TEST_USER on this machine. No network.
+exec runuser -u "${TEST_USER:?}" -- env "PATH=${SHIM_PATH:?}" ${FAKE_NOW:+FAKE_NOW=$FAKE_NOW} ${TEST_ENV:-} bash -s
+===== END FILE: tests/shim/ssh =====
+
+===== BEGIN FILE: tests/shim/tar | size=367 | sha256=1181afa835ac4f4470d2a7cc1031f112dc5c0fbe37dc79a5afac80ce7d41f401 | mode=0755 =====
+#!/bin/bash
+# TEST-ONLY fault injection. SLOW_TAR=<sec> sleeps before archiving; TAR_TOUCH=<file> appends a byte AFTER archiving (simulates a writer that bypassed the gate).
+case " $* " in *" -czf "*)
+  [ -z "${SLOW_TAR:-}" ] || sleep "$SLOW_TAR"
+  /usr/bin/tar "$@"; rc=$?
+  [ -z "${TAR_TOUCH:-}" ] || echo x >> "$TAR_TOUCH"
+  exit $rc;; esac
+exec /usr/bin/tar "$@"
+===== END FILE: tests/shim/tar =====
+
+===== BEGIN FILE: tests/steps.sh | size=2441 | sha256=41404d412878a54900b98c893ecd8167c256bb9bf62ec2e5734610fadfd11635 | mode=0644 =====
+. /home/claude/rc3/v2/tests/env.sh
+PHP=/usr/bin/php; PHP_EXPECT=8.3; DRAIN_SECONDS=2; MAX_CLOSED_SECONDS=600
+BK=$BKROOT/rc3-iso1-20261205-120000
+PASS=0; FAILN=0
+setup() {
+  mk_bundle; mk_tree; ( cd $T/work && DL=$DL bash $TB/local_prep.sh >/dev/null ) || { echo "local_prep failed"; return 1; }
+  . $T/work/prep.env; PLANDIR=$TB; PROD=ndta@test; export PLAN_ROOT_SHA; . $TB/rsh_def.sh; plan_load >/dev/null || return 1
+}
+run() { export TEST_ENV FAKE_NOW; OUT=$(rsh "$@" 2>&1) && RC=0 || RC=$?; }                 # run script VARS...
+ok()   { if [ "$RC" = 0 ] && printf '%s' "$OUT" | grep -qF -- "$1"; then PASS=$((PASS+1)); echo "  PASS  $2"; else FAILN=$((FAILN+1)); echo "  FAIL  $2 (rc=$RC, wanted '$1')"; printf '%s\n' "$OUT" | tail -8 | sed 's/^/        | /'; fi; }
+bad()  { if [ "$RC" != 0 ] && printf '%s' "$OUT" | grep -qF -- "$1"; then PASS=$((PASS+1)); echo "  PASS  $2"; else FAILN=$((FAILN+1)); echo "  FAIL  $2 (rc=$RC, wanted refusal containing '$1')"; printf '%s\n' "$OUT" | tail -8 | sed 's/^/        | /'; fi; }
+chk()  { if eval "$1"; then PASS=$((PASS+1)); echo "  PASS  $2"; else FAILN=$((FAILN+1)); echo "  FAIL  $2"; fi; }
+as_a() { runuser -u ndta -- "$@"; }
+manifest_app() { as_a bash -c "cd $APP && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum" ; }
+do_backup() { run backup.sh APP BK BASE_ALL DRAIN_SECONDS MAX_CLOSED_SECONDS DRAIN_EXTRA TEST_ENV; }
+seal_of() { printf '%s' "$OUT" | sed -n 's/^SEAL_SHA=\([0-9a-f]*\).*/\1/p'; }
+do_stage() { as_a cp $DL/nepse-combined-rc3-20261201-iso1.tar.gz $BK/release.tgz; run stage.sh APP BK SEAL_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP PHP_EXPECT; }
+do_deploy() { run deploy.sh APP BK SEAL_SHA REL CHG LINT PHP PHP_EXPECT DRAIN_SECONDS MAX_CLOSED_SECONDS DRAIN_EXTRA; }
+do_rollback() { run rollback.sh APP BK SEAL_SHA CHG DRAIN_SECONDS MAX_CLOSED_SECONDS DRAIN_EXTRA TAKEOVER_STALE; }
+summary() { echo; echo "RESULT: $PASS passed, $FAILN failed"; [ "$FAILN" = 0 ]; }
+bg_run() { export TEST_ENV FAKE_NOW; ( rsh "$@" > $T/work/bg.out 2>&1; echo $? > $T/work/bg.rc ) & BGPID=$!; rm -f $T/work/bg.rc; }
+bg_wait() { local i; for i in $(seq 1 ${1:-200}); do [ -f $T/work/bg.rc ] && return 0; sleep 0.2; done; return 1; }
+wait_for() { local i; for i in $(seq 1 ${2:-150}); do eval "$1" && return 0; sleep 0.2; done; return 1; }
+remote_pid() { pgrep -u ndta -x bash | while read -r p; do tr '\0' ' ' < /proc/$p/cmdline | grep -qx 'bash -s ' && echo $p; done | head -1; }
+===== END FILE: tests/steps.sh =====
+
+===== BEGIN FILE: tests/t00_happy.sh | size=926 | sha256=d2c84d04498527134549b780da345f5aeee85dccfbde598af26b6b6af412954e | mode=0755 =====
+. /home/claude/rc3/v2/tests/steps.sh
+echo "== T00 happy path: preflight, backup, stage, deploy, rollback =="
+setup || exit 1
+run preflight.sh APP BASE_ALL; ok PREFLIGHT_OK "preflight"
+M0=$(manifest_app)
+do_backup; ok BACKUP_VERIFIED "backup verified"; SEAL_SHA=$(seal_of); chk '[ -n "$SEAL_SHA" ]' "seal printed"
+chk '[ ! -e $BK.incomplete ] && [ -d $BK ]' "published only after verification"
+chk '[ "$(manifest_app)" = "$M0" ]' "application tree byte-identical after backup"
+chk '[ -d $APP ]' "site open again"
+do_stage; ok STAGE_VERIFIED "stage verified"
+do_deploy; ok DEPLOY_VERIFIED "deploy verified"
+run preflight.sh APP BASE_ALL; bad "does NOT equal the authenticated baseline" "preflight now sees the new release as non-baseline (expected)"
+do_rollback; ok ROLLBACK_VERIFIED "rollback verified"
+chk '[ "$(manifest_app)" = "$M0" ]' "application tree byte-identical after deploy+rollback (config/data untouched)"
+summary
+===== END FILE: tests/t00_happy.sh =====
+
+===== BEGIN FILE: tests/t10_identity.sh | size=3898 | sha256=ad811c9ab718a4c5cc54f2f568792ff547b7a96449f37cef0cbcde6f0ca6dd07 | mode=0755 =====
+. /home/claude/rc3/v2/tests/steps.sh
+echo "== T10 identity: wrong APP, wrong account, symlinks, permissions =="
+setup || exit 1
+M0=$(manifest_app); A0=$APP; BK0=$BK
+# 1. wrong APP path
+APP=$HOMEA/site/nepse-other; as_a cp -a $A0 $APP
+do_backup; bad "APP is not the exact approved production path" "wrong APP (other real copy) refused"
+APP="$A0/"; do_backup; bad "APP is not the exact approved production path" "APP with trailing slash refused"
+APP="$HOMEA/site/../site/nepse"; do_backup; bad "APP is not the exact approved production path" "APP with .. refused"
+APP="/home/ndtb/site/nepse"; do_backup; bad "APP is not the exact approved production path" "APP of another account refused"
+for s in preflight.sh; do APP=$HOMEA/site/nepse-other; run preflight.sh APP BASE_ALL; bad "exact approved production path" "preflight: wrong APP refused"; done
+APP=$A0; chk '[ ! -e $BK0.incomplete ] && [ ! -e $BKROOT/.deploy.lock ]' "refusals leave no partial backup and no lock"
+as_a rm -rf $HOMEA/site/nepse-other
+# 2. wrong-account
+BK=/home/ndtb/deploy-backups/rc3-iso1-20261205-120000; do_backup; bad "BK is not BKROOT/rc3-iso1" "backup path under another account's home refused"
+BK=$BKROOT/../../ndtb/x; do_backup; bad "BK is not BKROOT/rc3-iso1" "BK with .. into another account refused"
+BK=$BK0
+TEST_USER=ndtb; do_backup; bad "different account than the approved one" "running as another account refused"; TEST_USER=ndta
+as_a bash -c "exit 0"; mkdir -p $BKROOT; chown ndtb:ndtb $BKROOT; chmod 700 $BKROOT; do_backup; bad "backup root" "backup root owned by another account refused"
+chown ndta:ndta $BKROOT; chmod 755 $BKROOT; do_backup; bad "accessible to group/other" "backup root with group/other access refused"
+chmod 700 $BKROOT; rmdir $BKROOT
+# 3. symlinks
+mv $HOMEA/site $HOMEA/site_real; ln -s site_real $HOMEA/site; do_backup; bad "not canonical" "symlinked ANCESTOR of APP refused"; run preflight.sh APP BASE_ALL; bad "not canonical" "preflight: symlinked ancestor refused"; rm $HOMEA/site; mv $HOMEA/site_real $HOMEA/site
+mv $APP $APP.real; ln -s nepse.real $APP; do_backup; bad "not canonical" "symlinked APP itself refused"; rm $APP; mv $APP.real $APP
+mkdir -p $HOMEA/elsewhere; chown ndta:ndta $HOMEA/elsewhere; ln -s elsewhere $BKROOT; chown -h ndta:ndta $BKROOT; do_backup; bad "not canonical" "symlinked BACKUP ROOT refused"; rm $BKROOT; rmdir $HOMEA/elsewhere
+mkdir -p $HOMEA/real_home_parent; ln -s real_home_parent $HOMEA/link_parent 2>/dev/null; rm -rf $HOMEA/real_home_parent $HOMEA/link_parent
+chmod 775 $HOMEA/site; do_backup; bad "writable by group/other" "group-writable APP ancestor refused"; chmod 755 $HOMEA/site
+as_a ln -s /etc/passwd $APP/data/evil_link; do_backup; bad "symlink or special file present" "symlink INSIDE APP refused before the site is closed"; chk '[ -d $APP ] && [ ! -e $BK0.incomplete/closed ]' "site still open, nothing closed"; as_a rm $APP/data/evil_link; rm -rf $BK0.incomplete $BKROOT/.deploy.lock
+as_a bash -c "echo a > $APP/data/h1; ln $APP/data/h1 $APP/data/h2"; do_backup; bad "hard-linked file present" "hardlink inside APP refused"; as_a rm -f $APP/data/h1 $APP/data/h2; rm -rf $BK0.incomplete $BKROOT/.deploy.lock
+as_a bash -c "echo a > '$APP/data/odd name'"; do_backup; bad "unusual file name present" "unusual file name refused"; as_a rm -f "$APP/data/odd name"; rm -rf $BK0.incomplete $BKROOT/.deploy.lock
+as_a mkfifo $APP/data/fifo; do_backup; bad "symlink or special file present" "special file (fifo) refused"; as_a rm -f $APP/data/fifo; rm -rf $BK0.incomplete $BKROOT/.deploy.lock
+chown ndtb $APP/data/prices_cache.json; do_backup; bad "owned by another account" "foreign-owned file refused"; chown ndta $APP/data/prices_cache.json; rm -rf $BK0.incomplete $BKROOT/.deploy.lock
+chk '[ "$(manifest_app)" = "$M0" ]' "application tree untouched by all refusals"
+do_backup; ok BACKUP_VERIFIED "after cleanup the same backup succeeds"
+summary
+===== END FILE: tests/t10_identity.sh =====
+
+===== BEGIN FILE: tests/t20_interrupt.sh | size=3572 | sha256=509946899ce9b9d1bd4bd7305a8cac226e69fe2790a7fa31f7a7ead3f197b04e | mode=0644 =====
+. /home/claude/rc3/v2/tests/steps.sh
+echo "== T20 interruption: backup SIGTERM, backup SIGKILL, recovery =="
+setup || exit 1
+M0=$(manifest_app)
+# A. SIGTERM in the middle of the closed window
+TEST_ENV="SLOW_TAR=4"; bg_run backup.sh APP BK BASE_ALL DRAIN_SECONDS MAX_CLOSED_SECONDS TEST_ENV
+wait_for '[ -d $BK.incomplete/closed ]' 100 || echo "  (closed tree never appeared)"
+chk '[ ! -e $APP ]' "site is CLOSED while the backup runs (application path absent: 404 for web, cannot-open for cron/CLI)"
+chk '! as_a php $APP/scan.php >/dev/null 2>&1' "a CLI/cron start of scan.php fails while closed"
+P=$(remote_pid); kill -TERM $P; bg_wait 150; OUT=$(cat $T/work/bg.out); RC=$(cat $T/work/bg.rc)
+bad "BACKUP_INCOMPLETE" "SIGTERM: backup reports INCOMPLETE"
+chk 'printf "%s" "$OUT" | grep -q "site reopened"' "SIGTERM: site reopened automatically"
+chk '[ "$(manifest_app)" = "$M0" ]' "SIGTERM: application identical to before"
+chk '[ ! -e $BK ] && [ -d $BK.incomplete ]' "SIGTERM: incomplete folder exists, final BK name does NOT"
+chk '[ ! -e $BKROOT/.deploy.lock ]' "SIGTERM: lock released"
+SEAL_SHA=$(printf '0%.0s' $(seq 1 64))
+run stage.sh APP BK SEAL_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP PHP_EXPECT; bad "BK missing or symlink" "stage refuses the unfinished backup"
+do_deploy; bad "BK missing or symlink" "deploy refuses the unfinished backup"
+do_rollback; bad "BK missing or symlink" "rollback refuses the unfinished backup"
+BK=$BK.incomplete; do_backup; bad "BK is not BKROOT" "an .incomplete path can never be presented as BK"; BK=$BKROOT/rc3-iso1-20261205-120000
+as_a mkdir -m 700 $BK; run stage.sh APP BK SEAL_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP PHP_EXPECT; bad "BINDING missing" "a hand-made empty BK folder is not a verified backup"; as_a rmdir $BK
+rm -rf $BK.incomplete
+# B. SIGKILL in the middle (nothing can run any cleanup)
+TEST_ENV="SLOW_TAR=30"; rm -f $T/work/bg.rc; bg_run backup.sh APP BK BASE_ALL DRAIN_SECONDS MAX_CLOSED_SECONDS TEST_ENV
+wait_for '[ -d $BK.incomplete/closed ]' 100
+P=$(remote_pid); kill -9 $P; pkill -9 -u ndta sleep; bg_wait 50
+chk '[ ! -e $APP ] && [ -d $BK.incomplete/closed ]' "SIGKILL: site left CLOSED, tree intact in the closed folder"
+chk '[ -d $BKROOT/.deploy.lock ]' "SIGKILL: lock left behind (stale)"
+BK2=$BKROOT/rc3-iso1-20261205-130000; BKS=$BK; BK=$BK2; do_backup; bad "may be CLOSED by an interrupted run" "SIGKILL: a NEW backup is refused while the site is closed (tells the operator why)"
+BK=$BKS
+do_backup; bad "may be CLOSED by an interrupted run" "SIGKILL: same-stamp backup refused too"
+BASE_ALL_=$BASE_ALL
+unset SEAL_SHA; run reopen.sh APP BK CHG LINT PHP PHP_EXPECT BASE_ALL OLD_TEN NEW_TEN UNCH_TEN; bad "STALE LOCK" "reopen without explicit takeover refused"
+TAKEOVER_STALE=20261205-120000
+run reopen.sh APP BK CHG LINT PHP PHP_EXPECT BASE_ALL OLD_TEN NEW_TEN UNCH_TEN TAKEOVER_STALE; ok REOPEN_VERIFIED "reopen with explicit takeover restores the site"
+chk '[ "$(manifest_app)" = "$M0" ]' "SIGKILL recovery: application byte-identical to before the backup"
+chk '[ ! -e $BKROOT/.deploy.lock ]' "recovery released the lock"
+SEAL_SHA=$(printf '0%.0s' $(seq 1 64)); run stage.sh APP BK SEAL_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP PHP_EXPECT; bad "BK missing or symlink" "the killed backup is STILL not usable as a verified backup"
+unset TAKEOVER_STALE
+rm -rf $BK.incomplete
+do_backup; ok BACKUP_VERIFIED "a fresh backup afterwards succeeds"
+SEAL_SHA=$(seal_of); run reopen.sh APP BK CHG LINT PHP PHP_EXPECT BASE_ALL OLD_TEN NEW_TEN UNCH_TEN SEAL_SHA; ok "already open" "reopen on an open site is a no-op"
+summary
+===== END FILE: tests/t20_interrupt.sh =====
+
+===== BEGIN FILE: tests/t30_datachange.sh | size=5672 | sha256=086f0614c84b0ed3437ebf35034a2c0882dbc277f5f91a689d989017d9f607aa | mode=0644 =====
+. /home/claude/rc3/v2/tests/steps.sh
+echo "== T30 application data changing: writers, fd holders, scanner, gate bypass =="
+setup || exit 1
+M0=$(manifest_app); DRAIN_EXTRA=30
+# A. a writer that writes by PATH continuously (like a request writing a data file)
+: > $T/work/wfail; chmod 666 $T/work/wfail
+export WF=$T/work/wfail PP=$APP
+as_a env WF=$WF PP=$PP bash -c 'while :; do echo $RANDOM 2>>$WF > $PP/data/live.json; done' & WPID=$!; sleep 0.5
+do_backup; ok BACKUP_VERIFIED "A: backup succeeds while a path-writer is hammering data/ (gate makes it fail closed)"
+chk '[ -s $T/work/wfail ]' "A: the writer's writes FAILED during the closed window (proof that nothing wrote into the archived state)"
+A_HASH=$(as_a tar -xzOf $BK/site-full.tgz ./data/live.json | sha256sum | cut -d' ' -f1); T_HASH=$(grep -F $'./data/live.json\t' $BK/tree-before.tsv | cut -f2)
+chk '[ "$A_HASH" = "$T_HASH" ]' "A: archived live.json == hash in the sealed manifest"
+chk '[ -d $APP ]' "A: site open again and the writer resumes"; sleep 0.3
+kill $WPID 2>/dev/null; pkill -u ndta -f 'while :' 2>/dev/null; wait 2>/dev/null; rm -rf $BKROOT
+# B. a writer that RE-CREATES the application path while it is closed (mkdir -p) => stray directory
+mk_tree; M0=$(manifest_app); rm -rf $BKROOT
+bg_run backup.sh APP BK BASE_ALL DRAIN_SECONDS MAX_CLOSED_SECONDS DRAIN_EXTRA TEST_ENV
+wait_for '[ -d $BK.incomplete/closed ]' 100
+as_a bash -c "while :; do mkdir -p $APP/data 2>/dev/null && echo x > $APP/data/stray.json 2>/dev/null; sleep 0.05; done" & WPID=$!
+bg_wait 300; OUT=$(cat $T/work/bg.out); RC=$(cat $T/work/bg.rc); bad "STRAY" "B: a stray directory created during the closure is detected; site NOT reopened over it"
+kill $WPID 2>/dev/null; pkill -u ndta -f 'mkdir -p' 2>/dev/null; wait 2>/dev/null
+chk '[ -d $BK.incomplete/closed ] && [ -f $BK.incomplete/closed/api.php ]' "B: the real tree is intact in the closed folder (nothing deleted or overwritten)"
+chk '[ ! -e $BK ]' "B: no verified backup was published"
+run reopen.sh APP BK CHG LINT PHP PHP_EXPECT BASE_ALL OLD_TEN NEW_TEN UNCH_TEN TAKEOVER_STALE; bad "STRAY" "B: reopen.sh also refuses while the stray exists"
+TAKEOVER_STALE=20261205-120000; run reopen.sh APP BK CHG LINT PHP PHP_EXPECT BASE_ALL OLD_TEN NEW_TEN UNCH_TEN TAKEOVER_STALE; bad "STRAY" "B: reopen.sh refuses a stray (with takeover)"
+chk '[ -f $APP/data/stray.json ]' "B: stray content preserved for the owner to inspect (nothing deleted automatically)"
+rm -rf $APP   # the OWNER's decision after inspecting it
+run reopen.sh APP BK CHG LINT PHP PHP_EXPECT BASE_ALL OLD_TEN NEW_TEN UNCH_TEN TAKEOVER_STALE; ok REOPEN_VERIFIED "B: after the owner removes the stray, reopen succeeds"
+chk '[ "$(manifest_app)" = "$M0" ]' "B: application identical to before"; unset TAKEOVER_STALE; rm -rf $BK.incomplete
+# C. an in-flight process holds a data file open: the drain waits for it
+as_a bash -c "exec 7>>$APP/data/prices_cache.json; sleep 7" & sleep 0.5
+S0=$SECONDS; do_backup; ok BACKUP_VERIFIED "C: backup waits for the file holder and then succeeds"; chk '[ $((SECONDS-S0)) -ge 5 ]' "C: it really waited (>=5s) for the holder to finish"
+wait 2>/dev/null; rm -rf $BK
+# D. holder outlives the drain budget -> refuse, reopen, publish nothing
+as_a bash -c "exec 7>>$APP/data/prices_cache.json; sleep 40" & HP=$!; sleep 0.5
+DRAIN_EXTRA=3; do_backup; bad "drain timeout" "D: holder that outlives the drain budget => backup refused"
+chk '[ -d $APP ] && [ ! -e $BK ] && [ ! -e $BKROOT/.deploy.lock ]' "D: site reopened, nothing published, lock released"
+pkill -u ndta sleep; wait 2>/dev/null; rm -rf $BK.incomplete
+# E. a running scanner (command line names the application path) is waited for / refused
+as_a bash -c "sleep 40; :" "$APP/scan.php" & sleep 0.5
+DRAIN_EXTRA=3; do_backup; bad "drain timeout" "E: a running scan.php (by command line) is detected, not just by pgrep pattern"
+pkill -u ndta sleep; wait 2>/dev/null; rm -rf $BK.incomplete; DRAIN_EXTRA=30
+# F. a writer that bypasses the gate and changes a file during the tar: inconsistency detected
+TEST_ENV="TAR_TOUCH=$BK.incomplete/closed/data/prices_cache.json"; run backup.sh APP BK BASE_ALL DRAIN_SECONDS MAX_CLOSED_SECONDS TEST_ENV
+bad "backup is not content-consistent" "F: a file changed during the tar => INCONSISTENT, backup refused"
+chk 'printf "%s" "$OUT" | grep -q "data/prices_cache.json"' "F: the changed file is named in the report"
+chk '[ -d $APP ] && [ ! -e $BK ]' "F: site reopened, nothing published"; rm -rf $BK.incomplete; unset TEST_ENV
+# G. data changes AFTER the backup but BEFORE deploy is normal; a VANISHED data file is not
+do_backup; ok BACKUP_VERIFIED "G: fresh backup"; SEAL_SHA=$(seal_of); do_stage; ok STAGE_VERIFIED "G: stage"
+as_a bash -c "echo new > $APP/data/newfile.json; echo changed > $APP/data/prices_cache.json"
+as_a rm $APP/data/daily/CCC.json; do_deploy; bad "files vanished since the backup" "G: a data file deleted since the backup stops the deploy"
+chk '[ -d $APP ] && [ ! -e $BK/closed ] && [ ! -e $BKROOT/.deploy.lock ]' "G: refusal reopened the site, nothing replaced, lock released"
+as_a bash -c "printf '{\"symbol\":\"CCC\",\"b\":[[\"2026-11-01\",100,105,99,104,1000]]}' > $APP/data/daily/CCC.json"; do_deploy; ok DEPLOY_VERIFIED "G: new/changed data files since the backup do NOT block the deploy"
+chk 'as_a test -f $APP/data/newfile.json && [ "$(as_a cat $APP/data/prices_cache.json)" = changed ]' "G: runtime data written since the backup is preserved by the deploy"
+do_rollback; ok ROLLBACK_VERIFIED "G: rollback"
+chk 'as_a test -f $APP/data/newfile.json && [ "$(as_a cat $APP/data/prices_cache.json)" = changed ]' "G: rollback did NOT restore runtime data (by design)"
+summary
+===== END FILE: tests/t30_datachange.sh =====
+
+===== BEGIN FILE: tests/t40_deploy.sh | size=6554 | sha256=a452996fd38f81b985e08b6e20ebae652670a0c920d8610b85df226298606244 | mode=0644 =====
+. /home/claude/rc3/v2/tests/steps.sh
+echo "== T40 deploy/rollback: mixed versions, interruption, state verification =="
+setup || exit 1
+M0=$(manifest_app); rm -f /tmp/mvcount
+OLD_LIB=$(printf '%s\n' "$OLD_TEN" | awk '$2=="lib.php"{print $1}'); NEW_LIB=$(printf '%s\n' "$NEW_TEN" | awk '$2=="lib.php"{print $1}')
+OLD_API=$(printf '%s\n' "$OLD_TEN" | awk '$2=="api.php"{print $1}'); NEW_API=$(printf '%s\n' "$NEW_TEN" | awk '$2=="api.php"{print $1}')
+cat > $T/work/observer.sh <<'EOT'
+#!/bin/bash
+# reads lib.php and api.php by ABSOLUTE path (like a request does) and classifies what it sees; a pair is only counted if it is stable across two reads
+OL=$1; NL=$2; OA=$3; NA=$4; P=$5; OUTF=$6; STOP=$7
+h() { [ -r "$1" ] && { x=$(sha256sum < "$1" 2>/dev/null) && echo "${x%% *}"; } || echo absent; }
+cl() { case "$1/$2" in $OL/$OA) echo old;; $NL/$NA) echo new;; absent/absent) echo absent;; $OL/$NA|$NL/$OA) echo MIXED;; *) echo other;; esac; }
+while [ ! -e "$STOP" ]; do a1=$(h $P/lib.php); b1=$(h $P/api.php); a2=$(h $P/lib.php); b2=$(h $P/api.php)
+  if [ "$a1" = "$a2" ] && [ "$b1" = "$b2" ]; then cl $a1 $b1; else echo transition; fi >> "$OUTF"; done
+EOT
+chmod 755 $T/work/observer.sh; chmod 777 $T/work
+start_obs() { rm -f $T/work/obs.out $T/work/obs.stop; as_a bash $T/work/observer.sh $OLD_LIB $NEW_LIB $OLD_API $NEW_API $APP $T/work/obs.out $T/work/obs.stop & OBS=$!; sleep 0.3; }
+stop_obs() { touch $T/work/obs.stop; chmod 666 $T/work/obs.stop; wait $OBS 2>/dev/null; sort $T/work/obs.out | uniq -c | tr '\n' ' '; echo; }
+# ---- control: the OLD style in-place swap WITH delays between files is observably mixed (proves the observer can see it) ----
+do_backup; ok BACKUP_VERIFIED "backup"; SEAL_SHA=$(seal_of); do_stage; ok STAGE_VERIFIED "stage"
+start_obs
+as_a bash -c "for f in $CHG; do cp $BK/stage/$REL/\$f $APP/\$f.ctl; mv $APP/\$f.ctl $APP/\$f; sleep 0.25; done"
+C=$(stop_obs); chk 'printf "%s" "$C" | grep -q MIXED' "control: an in-place file-by-file swap IS observed as MIXED ($C)"
+# restore the tree to baseline (control cleanup, done directly as the test owner)
+as_a bash -c "for f in $CHG; do cp $BK/app-before/\$f $APP/\$f; done"
+chk '[ "$(manifest_app)" = "$M0" ]' "control cleanup: tree identical to baseline again"
+# ---- the real thing: observer running through a complete deploy ----
+start_obs; do_deploy; ok DEPLOY_VERIFIED "deploy verified"; sleep 0.6; R=$(stop_obs)
+chk '! printf "%s" "$R" | grep -q MIXED' "NO mixed old/new observation during the deploy ($R)"
+chk 'printf "%s" "$R" | grep -q "absent" && printf "%s" "$R" | grep -q " new" && printf "%s" "$R" | grep -q " old"' "observer saw old, then absent (closed), then new"
+chk '! printf "%s" "$R" | grep -q other' "no unknown content observed"
+do_deploy; bad "state: needs a staged backup" "a second deploy of the same backup is refused"
+start_obs; do_rollback; ok ROLLBACK_VERIFIED "rollback verified"; sleep 0.6; R=$(stop_obs)
+chk '! printf "%s" "$R" | grep -q MIXED' "NO mixed observation during the rollback ($R)"
+chk '[ "$(manifest_app)" = "$M0" ]' "tree identical to baseline after rollback"
+# ---- SIGKILL in the middle of the ten renames ----
+rm -f /tmp/mvcount; TEST_ENV="HANG_MV_AT=4"; bg_run deploy.sh APP BK SEAL_SHA REL CHG LINT PHP PHP_EXPECT DRAIN_SECONDS MAX_CLOSED_SECONDS DRAIN_EXTRA TEST_ENV
+wait_for '[ "$(cat /tmp/mvcount 2>/dev/null)" = 4 ]' 150; sleep 0.3
+chk '[ ! -e $APP ] && [ ! -e $APP/api.php ]' "mid-swap: the application path does not exist (nothing can observe the half-replaced files)"
+P=$(remote_pid); kill -9 $P; pkill -9 -u ndta sleep; bg_wait 50; TEST_ENV=""
+chk '[ -d $BKROOT/.deploy.lock ] && [ -d $BK/closed ]' "SIGKILL: site closed, lock stale"
+ST=$(as_a bash -c "cd $BK/closed; for f in $CHG; do sha256sum \$f; done" | awk -v o="$OLD_TEN" -v n="$NEW_TEN" 'BEGIN{split(o,oa,"\n");split(n,na,"\n")} {s="?"; for(i in oa){split(oa[i],x," "); if(x[1]==$1) s="O"} for(i in na){split(na[i],y," "); if(y[1]==$1) s="N"} printf "%s",s}'); echo "  info  state of the ten files in the closed tree: $ST"
+chk 'printf "%s" "$ST" | grep -q N && printf "%s" "$ST" | grep -q O' "SIGKILL left a genuinely MIXED closed tree"
+do_deploy; bad "may be CLOSED by an interrupted run" "deploy refused while closed/interrupted"
+unset SEAL_X; run reopen.sh APP BK CHG LINT PHP PHP_EXPECT BASE_ALL OLD_TEN NEW_TEN UNCH_TEN SEAL_SHA TAKEOVER_STALE; bad "STALE LOCK" "reopen refused: stale lock"
+TAKEOVER_STALE=20261205-120000; run reopen.sh APP BK CHG LINT PHP PHP_EXPECT BASE_ALL OLD_TEN NEW_TEN UNCH_TEN SEAL_SHA TAKEOVER_STALE; bad "state is mixed or unknown" "reopen REFUSES to reopen a mixed state"
+chk '[ ! -e $APP ]' "the mixed tree is still not served"
+unset TAKEOVER_STALE; do_rollback; bad "STALE LOCK" "rollback refused without explicit takeover"
+TAKEOVER_STALE=20261205-120000; do_rollback; ok ROLLBACK_VERIFIED "rollback from the interrupted, closed, MIXED state"
+chk 'printf "%s" "$OUT" | grep -q "leftover temp copy"' "rollback removed the interrupted deploy's leftover temp copies"
+chk '[ "$(manifest_app)" = "$M0" ]' "tree identical to baseline after recovery"; unset TAKEOVER_STALE; rm -f /tmp/mvcount
+do_deploy; ok DEPLOY_VERIFIED "after recovery the same backup can be deployed again"
+M1=$(manifest_app)
+# ---- rollback state verification ----
+as_a bash -c "echo '// tampered' >> $APP/lib.php"; do_rollback; bad "neither the baseline nor ISO1" "rollback REFUSES when a replaced file is neither baseline nor ISO1"
+chk '[ -d $APP ] && [ ! -e $BK/closed ]' "refusal before any change reopened the site exactly as it was"
+as_a cp $BK/stage/$REL/lib.php $APP/lib.php
+as_a bash -c "echo x >> $APP/sw.js"; do_rollback; bad "unchanged file differs from the baseline" "rollback refuses when an 'unchanged' file was altered"; as_a cp $BK/app-before/sw.js $APP/sw.js
+as_a bash -c "echo '// owner edit after deploy' >> $APP/config.php"; CFGH=$(as_a sha256sum $APP/config.php)
+do_rollback; ok ROLLBACK_VERIFIED "rollback with config.php edited after the deploy"
+chk '[ "$(as_a sha256sum $APP/config.php)" = "$CFGH" ]' "config.php left exactly as the owner had it"
+do_rollback; ok "O=baseline" "rollback at baseline is an idempotent no-op ... "; ok ROLLBACK_VERIFIED "(and still verifies)"
+# ---- seal / binding / staging integrity ----
+chmod u+w $BK/tree-before.tsv; echo x >> $BK/tree-before.tsv; do_deploy; bad "a sealed backup file changed" "tampered sealed manifest detected"; chown ndta $BK/tree-before.tsv
+SEAL_SHA=0000000000000000000000000000000000000000000000000000000000000000; do_rollback; bad "SEAL hash differs" "wrong SEAL_SHA refused"
+summary
+===== END FILE: tests/t40_deploy.sh =====
+
+===== BEGIN FILE: tests/t50_integrity.sh | size=3921 | sha256=4b9853671ed97adcfd8d1e8d848433f7d9a0f484931846ca90e57e18b18faf64 | mode=0644 =====
+. /home/claude/rc3/v2/tests/steps.sh
+echo "== T50 script integrity: inventory, hashes, verified-only stream, pins =="
+setup || exit 1
+reload() { PLANDIR=$1; PLAN_ROOT_SHA=${2:-$PLAN_ROOT_SHA}; OUT=$(plan_load 2>&1) && RC=0 || RC=$?; }
+good_root=$PLAN_ROOT_SHA
+reload $TB; ok PLAN_LOADED "pristine bundle loads"
+mk() { rm -rf $T/work/bad; cp -r $TB $T/work/bad; }
+mk; echo '# x' >> $T/work/bad/common.sh; reload $T/work/bad; bad "hash mismatch: common.sh" "one modified byte in a script is detected"
+mk; echo 'x' >> $T/work/bad/SHA256SUMS; reload $T/work/bad; bad "does not match PLAN_ROOT_SHA" "modified SHA256SUMS is detected by the pinned root hash"
+mk; echo '# x' >> $T/work/bad/backup.sh; ( cd $T/work/bad && rm SHA256SUMS && sha256sum $(ls | LC_ALL=C sort) > SHA256SUMS ); reload $T/work/bad; bad "does not match PLAN_ROOT_SHA" "script + regenerated SHA256SUMS still fails the pinned root"
+mk; cp $T/work/bad/backup.sh $T/work/bad/extra_helper.sh; reload $T/work/bad; bad "EXACTLY the expected inventory" "an extra helper script in the folder is refused"
+mk; rm $T/work/bad/errlog.sh; reload $T/work/bad; bad "EXACTLY the expected inventory" "a missing script is refused"
+mk; mkdir $T/work/bad/sub; reload $T/work/bad; bad "EXACTLY the expected inventory" "a subdirectory is refused"
+mk; rm $T/work/bad/stage.sh; ln -s deploy.sh $T/work/bad/stage.sh; reload $T/work/bad; bad "EXACTLY the expected inventory" "a symlink standing in for a script is refused"
+mk; : > $T/work/bad/.hidden; reload $T/work/bad; bad "EXACTLY the expected inventory" "a hidden file is refused"
+reload $TB "${good_root:0:63}0"; bad "does not match PLAN_ROOT_SHA" "wrong PLAN_ROOT_SHA refused"
+reload $TB
+# rsh restrictions
+run evil.sh APP; bad "not in the verified inventory" "rsh refuses a script that is not in the verified inventory"
+run cfg_facts.php APP; bad "not a script" "rsh refuses non-.sh content"
+APPROVED_APP=/home/ndta/site/other; run preflight.sh APPROVED_APP APP BASE_ALL; bad "pinned by approved.env" "rsh refuses to let the caller override a pinned value"
+MIN_DRAIN_SECONDS=0; run preflight.sh MIN_DRAIN_SECONDS APP BASE_ALL; bad "pinned by approved.env" "the drain minimum cannot be lowered from the command line"
+ISO_SHA=deadbeef; run stage.sh ISO_SHA; bad "pinned by approved.env" "the ISO1 hash cannot be overridden from the command line"
+run preflight.sh 'BAD;NAME' ; bad "bad variable name" "a malformed variable name is refused"
+PLAN_LOADED=0; run preflight.sh APP BASE_ALL; bad "run plan_load first" "nothing is sent before plan_load succeeded"; PLAN_LOADED=1
+# TOCTOU: the bytes sent are the ones that were verified, not whatever is on disk afterwards
+cp $TB/preflight.sh $T/work/pf.keep; echo 'touch /home/ndta/PWNED_BY_DISK_EDIT' >> $TB/preflight.sh
+run preflight.sh APP BASE_ALL; ok PREFLIGHT_OK "edit on disk AFTER verification does not change what is sent"
+chk '[ ! -e /home/ndta/PWNED_BY_DISK_EDIT ]' "the injected command never ran"; cp $T/work/pf.keep $TB/preflight.sh
+# an injected variable VALUE cannot become code (printf %q)
+APP='/x; touch /home/ndta/PWNED_BY_VALUE; #'; run preflight.sh APP BASE_ALL; bad "exact approved production path" "shell metacharacters in a value are inert"
+chk '[ ! -e /home/ndta/PWNED_BY_VALUE ]' "no command injection through a variable value"; APP=/home/ndta/site/nepse
+# a dropped SSH link / SIGHUP must not stop a running deploy step half-way
+mk_tree; as_a rm -rf $BKROOT; export TEST_ENV FAKE_NOW; TEST_ENV="SLOW_TAR=3"
+( rsh backup.sh APP BK BASE_ALL DRAIN_SECONDS MAX_CLOSED_SECONDS TEST_ENV 2>&1 | head -n 1 > $T/work/first.line ) & 
+wait_for '[ -d $BK.incomplete/closed ]' 100; P=$(remote_pid); [ -n "$P" ] && kill -HUP $P
+wait_for '[ -d $BK ] && [ -d $APP ]' 200; wait 2>/dev/null; TEST_ENV=""
+chk '[ -d $BK ] && [ -d $APP ] && [ -f $BK/SEAL.sha256 ]' "reader gone (EPIPE) AND SIGHUP mid-closure: the backup still completed, published and reopened the site"
+summary
+===== END FILE: tests/t50_integrity.sh =====
+
+===== BEGIN FILE: tests/t60_config.sh | size=5309 | sha256=ede8d3c94e0207efa48164a54fa80108cf662692fbb71151dabc9958ac156724 | mode=0644 =====
+. /home/claude/rc3/v2/tests/steps.sh
+echo "== T60 static config inspection: never executes, never prints secrets =="
+setup || exit 1
+CFGPHP=${PLAN_TXT[cfg_facts.php]}; CAN="CANARY_SECRET_VALUE_123|CANARY_TOKEN_VALUE_456|canary.person@example.invalid|CANARY_NTFY_TOPIC_789|CANARY_SYNTAX_FRAGMENT"
+put() { as_a bash -c "cat > $APP/config.php"; }          # config text on stdin
+insp() { run inspect_config.sh APP PHP PHP_EXPECT CFGPHP; }
+noleak() { if printf '%s' "$OUT" | grep -Eq "$CAN"; then FAILN=$((FAILN+1)); echo "  FAIL  LEAK: $1"; else PASS=$((PASS+1)); echo "  PASS  no secret/address/topic in output: $1"; fi; }
+nomark() { if ls /home/ndta/PWNED* >/dev/null 2>&1; then FAILN=$((FAILN+1)); echo "  FAIL  EXECUTED: $1"; rm -f /home/ndta/PWNED*; else PASS=$((PASS+1)); echo "  PASS  not executed: $1"; fi; }
+put <<'X'
+<?php
+// good production-like config
+define('NEPSE_SECRET', 'CANARY_SECRET_VALUE_123'); define('NEPSE_TOKEN', "CANARY_TOKEN_VALUE_456"); define('NEPSE_SETUP', 's');
+define('NEPSE_PUSH_SUBJECT', 'https://trade.kiran-dahal.com.np/');
+define('ALERT_EMAIL', 'canary.person@example.invalid'); define('ALERT_FROM', 'alerts@example.invalid');
+define('NTFY_TOPIC', 'CANARY_NTFY_TOPIC_789'); define('ND_TRUSTED_PROXIES', ['10.0.0.1', '10.0.0.2']);
+define('NEPSE_DATA', __DIR__ . '/data');
+X
+insp; ok "NEPSE_PUSH_SUBJECT: defined, https://trade.kiran-dahal.com.np/" "good config: push subject reported (public URL)"
+ok "ALERT_EMAIL: defined, valid address (not shown)" "good config: alert e-mail validity reported without the address"
+ok "NTFY_TOPIC: defined, set (not shown)" "good config: ntfy topic set, not shown"
+ok "ND_TRUSTED_PROXIES: defined, 2 entries" "good config: proxies counted"
+ok "NEPSE_SECRET: defined, non-empty (not shown)" "good config: secrets defined, not shown"
+ok "NEPSE_DATA resolves to <app>/data: yes" "good config: data path resolved statically"
+ok "ND_PUSH_DISABLE: absent by name" "good config: disable flags absent"; noleak "good config"
+put <<'X'
+<?php
+define('ND_PUSH_DISABLE', true);
+const ND_MAIL_DISABLE = true;
+if (!defined('ND_TEST_FAULTS')) { define('ND_TEST_FAULTS', 1); }
+define('ND_ALLOW_QUERY_TOKEN', false);
+X
+insp; ok "ND_PUSH_DISABLE: DEFINED textually (must be absent in production)" "define() flag detected"
+ok "ND_MAIL_DISABLE: DEFINED textually" "const flag detected"; ok "ND_TEST_FAULTS: DEFINED textually (inside conditional/nested code)" "conditional define detected"
+ok "ND_ALLOW_QUERY_TOKEN: DEFINED textually" "defined-as-false is still 'defined' (a typo or false must be reviewed)"
+put <<'X'
+<?php
+define('ALERT_EMAIL', getenv('X')); define('NEPSE_DATA', $dir . '/data'); $n = 'ND_PUSH_DISABLE'; define($n, true);
+define('NEPSE_SECRET', file_get_contents('/x'));
+X
+insp; ok "ALERT_EMAIL: defined, NON-LITERAL (not evaluated" "non-literal value is reported, not evaluated"
+ok "NEPSE_DATA resolves to <app>/data: UNDETERMINED" "non-literal data path is UNDETERMINED"; ok "dynamic_defines=1" "dynamic define() counted"
+ok "config has non-define content" "absence claims carry the caveat when dynamic code exists"
+put <<'X'
+<?php
+system('touch /home/ndta/PWNED_SYSTEM'); file_put_contents('/home/ndta/PWNED_FILE', 'x'); `touch /home/ndta/PWNED_TICK`;
+include '/home/ndta/BAIT_INC.php'; eval('touch("/home/ndta/PWNED_EVAL");'); register_shutdown_function(function(){ touch('/home/ndta/PWNED_SHUT'); });
+define('NEPSE_SECRET', 'CANARY_SECRET_VALUE_123'); exit;
+X
+as_a bash -c "echo '<?php touch(\"/home/ndta/PWNED_INCLUDED\");' > /home/ndta/BAIT_INC.php"
+insp; ok "include_eval_exit_function_class_or_backtick=yes" "hostile config flagged"; nomark "hostile config (system/file_put_contents/backtick/include/eval/shutdown)"; noleak "hostile config"; rm -f /home/ndta/BAIT_INC.php
+put <<'X'
+<?php
+define('NEPSE_SECRET', 'CANARY_SECRET_VALUE_123
+define('CANARY_SYNTAX_FRAGMENT'
+X
+insp; ok "syntax (php -l): ERROR (details suppressed" "malformed config: syntax error reported without quoting config text"; noleak "malformed config"
+printf '<?php\n$x = "\0\0\0 CANARY_SECRET_VALUE_123";' | as_a bash -c "cat > $APP/config.php"; insp; ok "NOT_TEXT" "binary content refused"; noleak "binary config"
+as_a bash -c "head -c 300000 /dev/zero | tr '\0' 'a' > $APP/config.php"; insp; ok "UNREADABLE_OR_UNEXPECTED" "oversized file refused"
+as_a bash -c ": > $APP/config.php"; insp; ok "NEPSE_SECRET: MISSING" "empty file: secrets MISSING"
+put <<'X'
+<?php define('NEPSE_PUSH_SUBJECT', "http://insecure.example/"); define('NEPSE_SECRET', "a$b"); define('NEPSE_TOKEN', ''); define('NTFY_TOPIC', '');
+?>
+<b>CANARY_SECRET_VALUE_123</b>
+X
+insp; ok "value not shown (not a plain https URL" "http:// subject not echoed"; ok "NEPSE_SECRET: defined, NON-LITERAL" "interpolated string is non-literal"; ok "NEPSE_TOKEN: defined, EMPTY" "empty secret flagged"; ok "NTFY_TOPIC: defined, empty" "empty ntfy reported"; ok "inline_html_or_close_tag=yes" "inline HTML flagged"; noleak "inline html"
+as_a bash -c "rm $APP/config.php; ln -s /etc/hostname $APP/config.php"; insp; bad "symlink" "config.php as a symlink refused"; as_a rm $APP/config.php
+as_a mkdir $APP/config.php; insp; bad "not owned by this account" "config.php as a directory refused" ; as_a rmdir $APP/config.php
+chk '! ls /home/ndta/PWNED* >/dev/null 2>&1' "no marker file anywhere after all cases"
+summary
+===== END FILE: tests/t60_config.sh =====
+
+===== BEGIN FILE: tests/t70_readiness.sh | size=4575 | sha256=6bdd6bdd6a1b36376b8b5c623874783ab5886d73db540637ebe3494b3dc43911 | mode=0644 =====
+. /home/claude/rc3/v2/tests/steps.sh
+echo "== T70 daily-history readiness (local copy only) =="
+setup || exit 1
+export W REL; DT=$T/work/daily.tar
+rsh export_daily.sh APP 2>/dev/null > $DT; chk '[ -s $DT ] && tar -tf $DT | grep -q "^daily/AAA.json$"' "export_daily streams a tar of data/daily"
+P0=$(manifest_app)
+ready() { rm -rf $W/chk; OUT=$( DAILY_TAR=$DT bash $TB/readiness.sh 2>&1 ) && RC=0 || RC=$?; }
+export EXPECT_MIN_SYMBOLS=3
+ready; ok "READINESS_OK" "good data: 3 symbol files checked, 0 rejected"
+unset EXPECT_MIN_SYMBOLS; ready; bad "no coverage basis" "no coverage basis => hard failure"
+EXPECT_MIN_SYMBOLS=4 ready; bad "expected at least 4" "fewer symbol files than expected => hard failure"
+EXPECT_MIN_SYMBOLS=0 ready; bad "positive whole number" "EXPECT_MIN_SYMBOLS=0 refused"
+printf 'AAA\nBBB\nZZZ\n' > $T/work/exp.txt; EXPECTED_SYMBOLS_FILE=$T/work/exp.txt ready; bad "MISSING SYMBOL FILE: ZZZ" "an expected symbol with no file => hard failure"
+printf 'AAA\nbad name\n' > $T/work/exp.txt; EXPECTED_SYMBOLS_FILE=$T/work/exp.txt ready; bad "malformed line" "malformed expected-symbols file refused"
+printf 'AAA\nBBB\nCCC\n' > $T/work/exp.txt; EXPECTED_SYMBOLS_FILE=$T/work/exp.txt ready; ok "READINESS_OK" "all expected symbols present"; unset EXPECTED_SYMBOLS_FILE
+mktar() { python3 - "$@" <<'PY'
+import sys, tarfile, io
+out = sys.argv[1]; t = tarfile.open(out, 'w')
+for spec in sys.argv[2:]:
+    kind, name = spec.split(':', 1); ti = tarfile.TarInfo(name)
+    if kind == 'd': ti.type = tarfile.DIRTYPE; ti.mode = 0o755; t.addfile(ti)
+    elif kind == 'l': ti.type = tarfile.SYMTYPE; ti.linkname = '/etc/passwd'; t.addfile(ti)
+    elif kind == 'f': data = b'{"symbol":"AAA","b":[["2026-11-01",100,105,99,104,1000]]}'; ti.size = len(data); ti.mode = 0o644; t.addfile(ti, io.BytesIO(data))
+    elif kind == 'F': data = b'{"symbol":"AAA","b":[["2099-01-01",100,105,99,104,1000]]}'; ti.size = len(data); ti.mode = 0o644; t.addfile(ti, io.BytesIO(data))
+    elif kind == 'J': data = b'not json'; ti.size = len(data); ti.mode = 0o644; t.addfile(ti, io.BytesIO(data))
+t.close()
+PY
+}
+export EXPECT_MIN_SYMBOLS=1
+mktar $DT d:daily; ready; bad "zero files to check" "tar with an empty daily/ => zero files is a HARD FAILURE"
+: > $DT; ready; bad "unreadable tar" "empty tar refused"
+echo garbage > $DT; ready; bad "unreadable tar" "garbage tar refused"
+mktar $DT d:daily l:daily/AAA.json; ready; bad "links or special files" "symlink member refused"
+for bad_name in 'f:daily/../AAA.json' 'f:daily/a b.json' 'f:daily/sub/AAA.json' 'f:daily/aaa.json' 'f:daily/AAA.txt' 'f:/etc/AAA.json' 'f:other/AAA.json' 'f:daily/AAAAAAAAAAAAAAA.json'; do mktar $DT d:daily "$bad_name"; ready; bad "malformed or unexpected path" "malformed path refused: ${bad_name#f:}"; done
+mktar $DT d:daily F:daily/AAA.json; ready; bad "REJECTED AAA" "a FUTURE-dated history is REJECTED (would be daily_history_corrupt after deploy)"; chk 'printf "%s" "$OUT" | grep -q "rejected 1"' "rejection counted"
+mktar $DT d:daily J:daily/AAA.json; ready; bad "REJECTED AAA" "corrupt JSON is REJECTED"
+mktar $DT d:daily f:daily/AAA.json; ready; ok "READINESS_OK" "single good file passes"
+chk '[ "$(manifest_app)" = "$P0" ]' "production tree untouched by export + readiness"
+# W with quote, dollar and space in its path: the temp config is generated WITHOUT interpolating the path into PHP source
+WQ="/tmp/w'q\$z y"; rm -rf "$WQ"; mkdir -p "$WQ"; cp -r $W/iso "$WQ/iso"; W_SAVE=$W; W=$WQ; export W; ready; ok "READINESS_OK" "work path containing quote, dollar and space is safe"; W=$W_SAVE; export W; rm -rf "$WQ"
+ln -sf $DT $T/work/daily.link; DT_SAVE=$DT; DT=$T/work/daily.link; ready; bad "missing or a symlink" "DAILY_TAR as a symlink refused"; DT=$DT_SAVE
+# production side: zero files / missing dir / symlink are refused at export, before any data leaves
+as_a bash -c "mkdir -p $T/work/x; rm -f $APP/data/daily/*.json"; rsh export_daily.sh APP > $T/work/o.tar 2> $T/work/e.txt; chk 'grep -q "zero files" $T/work/e.txt && [ ! -s $T/work/o.tar ]' "export refuses zero files and emits no data"
+as_a bash -c "rm -rf $APP/data/daily"; rsh export_daily.sh APP > $T/work/o.tar 2> $T/work/e.txt; chk 'grep -q "missing, a symlink or unreadable" $T/work/e.txt && [ ! -s $T/work/o.tar ]' "export refuses a missing daily directory"
+as_a bash -c "mkdir $APP/data/daily; ln -s /etc/passwd $APP/data/daily/AAA.json"; rsh export_daily.sh APP > $T/work/o.tar 2> $T/work/e.txt; chk 'grep -q "symlink or special" $T/work/e.txt && [ ! -s $T/work/o.tar ]' "export refuses a symlink inside daily/ and emits no data"
+summary
+===== END FILE: tests/t70_readiness.sh =====
+
+===== BEGIN FILE: tests/t80_misc.sh | size=11494 | sha256=c4029c50998a12f0c6f1db826812b69dd9160ec8cb4f2a46fc57db763ff9aecc | mode=0644 =====
+. /home/claude/rc3/v2/tests/steps.sh
+echo "== T80 time gate, stage, binding, preflight, cron, error log, php facts, local prep =="
+setup || exit 1
+M0=$(manifest_app)
+ts() { /usr/bin/date -u -d "$1" +%s; }
+# ---- time gate: Mon-Fri 10:50-15:40 NPT, no override, margin for the operation itself ----
+FAKE_NOW=$WED_NOON; do_backup; bad "session window" "backup refused at Wed 12:00 NPT"
+ALLOW_MARKET_HOURS=yes-owner-override; run backup.sh APP BK BASE_ALL DRAIN_SECONDS MAX_CLOSED_SECONDS ALLOW_MARKET_HOURS; bad "no override" "an override variable is ignored (none exists)"
+FAKE_NOW=$(ts '2026-12-02 04:55:00'); do_backup; bad "session window" "Wed 10:40 NPT refused (the operation would run into 10:50)"
+FAKE_NOW=$(ts '2026-12-04 10:00:00'); do_backup; ok BACKUP_VERIFIED "Fri 15:45 NPT allowed"; rm -rf $BK
+FAKE_NOW=$(ts '2026-12-04 09:50:00'); do_backup; bad "session window" "Fri 15:35 NPT refused"
+FAKE_NOW=$(ts '2026-12-06 06:15:00'); do_backup; ok BACKUP_VERIFIED "Sun 12:00 NPT allowed (window is Mon-Fri)"; rm -rf $BK
+FAKE_NOW=$(ts '2026-12-02 04:30:00'); do_backup; ok BACKUP_VERIFIED "Wed 10:15 NPT allowed (finishes well before 10:50)"; rm -rf $BK
+FAKE_NOW=$SAT_NOON; do_backup; ok BACKUP_VERIFIED "Sat allowed"; SEAL_SHA=$(seal_of)
+do_stage; ok STAGE_VERIFIED "stage"
+FAKE_NOW=$WED_NOON; do_deploy; bad "session window" "deploy refused at Wed 12:00 NPT"; chk '[ -d $APP ] && [ ! -e $BKROOT/.deploy.lock ] && [ ! -e $BK/closed ]' "refused deploy leaves site open, no lock, nothing closed"
+ALLOW_MARKET_HOURS=yes-owner-override; run deploy.sh APP BK SEAL_SHA REL CHG LINT PHP PHP_EXPECT DRAIN_SECONDS MAX_CLOSED_SECONDS ALLOW_MARKET_HOURS; bad "no override" "deploy: override variable ignored"; unset ALLOW_MARKET_HOURS
+FAKE_NOW=$SAT_NOON
+chk '! grep -rn "ALLOW_MARKET_HOURS\|owner-override" $SRC/*.sh | grep -v "^$SRC/rsh_def" >/dev/null' "no script references an override variable"
+# ---- stage refusals ----
+as_a bash -c "head -c 1000 /dev/urandom > $BK/release.tgz"; as_a rm -rf $BK/stage $BK/STAGED; run stage.sh APP BK SEAL_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP PHP_EXPECT; bad "differs from the pinned ISO1 hash" "a wrong release archive is refused BEFORE extraction"; chk '[ ! -e $BK/stage ]' "nothing was extracted"
+as_a cp $DL/nepse-combined-rc3-20261201-iso1.tar.gz $BK/release.tgz
+cp /usr/bin/php $HOMEA/php_user; chown ndta $HOMEA/php_user; PHP=$HOMEA/php_user; run stage.sh APP BK SEAL_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP PHP_EXPECT; bad "root-owned" "a user-owned PHP binary is refused"; PHP=/usr/bin/php; rm -f $HOMEA/php_user
+PHP_EXPECT=7.4 run stage.sh APP BK SEAL_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP PHP_EXPECT; bad "root-owned, executable PHP 7.4" "PHP version mismatch refused"
+run stage.sh APP BK SEAL_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP PHP_EXPECT; ok STAGE_VERIFIED "stage OK again"
+run stage.sh APP BK SEAL_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP PHP_EXPECT; bad "already exists" "staging twice refused"
+# ---- binding to the exact application directory ----
+mv $APP $APP.orig; cp -a $APP.orig $APP; do_deploy; bad "different application directory" "deploy refuses when APP is a different directory (new inode) than the one backed up"
+do_rollback; bad "different application directory" "rollback refuses too"; rm -rf $APP; mv $APP.orig $APP
+do_deploy; ok DEPLOY_VERIFIED "original directory: deploy OK"
+# ---- stage state: modified code since the backup (not config.php) is refused ----
+do_rollback; ok ROLLBACK_VERIFIED "rollback"; as_a bash -c "echo '// hotfix' >> $APP/dq.php"
+do_deploy; bad "no longer equals the authenticated baseline" "a baseline file changed since the backup => refused while open, nothing closed"; as_a cp $BK/app-before/dq.php $APP/dq.php
+as_a bash -c "echo '<?php' > $APP/newcode.php"; do_deploy; bad "unexpected change since the backup" "a NEW code file since the backup => refused (found after closing), site reopened"; chk '[ -d $APP ] && [ ! -e $BK/closed ]' "site reopened after that refusal"; as_a rm $APP/newcode.php
+chmod 600 $APP/config.php; do_deploy; bad "permissions/owner changed" "config.php permission change since the backup => refused"; chmod 640 $APP/config.php
+as_a bash -c "echo '// edit' >> $APP/config.php"; do_deploy; ok DEPLOY_VERIFIED "config.php EDIT since the backup (authorization 2) is allowed"
+chk 'as_a tail -1 $APP/config.php | grep -q "// edit"' "config.php edit preserved by the deploy"
+# ---- preflight negatives ----
+do_rollback; ok ROLLBACK_VERIFIED "rollback"; as_a bash -c "echo x >> $APP/scan.php"; run preflight.sh APP BASE_ALL; bad "does NOT equal the authenticated baseline" "preflight: modified baseline file detected"; as_a cp $BK/app-before/scan.php $APP/scan.php
+# ---- error log continuity ----
+ELOG=$APP/error_log; MODE=mark
+as_a bash -c "for i in 1 2 3; do echo \"[02-Dec-2026 11:00:0\$i UTC] PHP Warning:  CANARY_LOGTEXT_\$i in /x.php on line 1\"; done > $ELOG"
+run errlog.sh APP ELOG MODE; ok "ELOG_STATE=" "mark prints a state token"; ES=$(printf '%s' "$OUT" | sed -n 's/^ELOG_STATE=//p'); ELOG_STATE=$ES; MODE=since
+run errlog.sh APP ELOG MODE ELOG_STATE; ok "ERRLOG_VERDICT=CLEAN_OF_FATALS_SINCE_MARK" "no change: continuity intact, clean"
+as_a bash -c "echo '[x] PHP Notice:  n CANARY_LOGTEXT_N' >> $ELOG"; run errlog.sh APP ELOG MODE ELOG_STATE; ok "warning/notice/deprecated=1" "appended notice counted"
+as_a bash -c "echo '[x] PHP Fatal error:  Uncaught CANARY_LOGTEXT_F' >> $ELOG"; run errlog.sh APP ELOG MODE ELOG_STATE; bad "NEW_FATAL_ERRORS" "appended fatal error detected (exit non-zero)"; chk '! printf "%s" "$OUT" | grep -q CANARY_LOGTEXT' "log text is never printed"
+# rotation (new inode), copytruncate-and-regrow, shorter truncate, head rewrite
+as_a bash -c "head -c 0 $ELOG > /dev/null"; MODE=mark; as_a bash -c ": > $ELOG; for i in 1 2 3; do echo \"[a] PHP Warning:  line \$i padding padding padding padding\"; done >> $ELOG"; run errlog.sh APP ELOG MODE; ES=$(printf '%s' "$OUT" | sed -n 's/^ELOG_STATE=//p'); ELOG_STATE=$ES; MODE=since
+as_a mv $ELOG $ELOG.1; as_a bash -c "echo '[b] PHP Fatal error: new file' > $ELOG"; run errlog.sh APP ELOG MODE ELOG_STATE; bad "UNVERIFIED" "rotation (new inode) => continuity BROKEN, verdict UNVERIFIED (not a pass)"; chk 'printf "%s" "$OUT" | grep -q "BROKEN"' "rotation reported as BROKEN"
+as_a mv $ELOG.1 $ELOG
+as_a bash -c "cp $ELOG $T/work/elog.keep; : > $ELOG; for i in 1 2 3 4 5 6 7 8; do echo \"[c] PHP Warning:  different content after copytruncate \$i\"; done >> $ELOG"; run errlog.sh APP ELOG MODE ELOG_STATE; bad "UNVERIFIED" "copytruncate + regrowth beyond the old size (same inode, larger) => detected by fingerprints"
+as_a bash -c "head -c 20 $T/work/elog.keep > $ELOG"; run errlog.sh APP ELOG MODE ELOG_STATE; bad "truncated" "truncation => detected"
+as_a bash -c "cp $T/work/elog.keep $ELOG; printf 'ZZZZ' | dd of=$ELOG bs=1 seek=2 conv=notrunc 2>/dev/null"; run errlog.sh APP ELOG MODE ELOG_STATE; bad "beginning of the file changed" "in-place rewrite of the head => detected"
+as_a bash -c "cp $T/work/elog.keep $ELOG"; run errlog.sh APP ELOG MODE ELOG_STATE; ok CLEAN_OF_FATALS "restored original: intact again"
+as_a rm $ELOG; run errlog.sh APP ELOG MODE ELOG_STATE; bad "UNAVAILABLE" "missing log => UNAVAILABLE (not a pass)"
+as_a ln -s /etc/hostname $ELOG; run errlog.sh APP ELOG MODE ELOG_STATE; bad "UNAVAILABLE" "symlinked log refused"; as_a rm $ELOG
+ELOG=/etc/hostname; run errlog.sh APP ELOG MODE ELOG_STATE; bad "outside the account home" "a log outside the account home refused"
+# ---- cron classification: vocabulary only, no leakage ----
+as_a mkdir -p $HOMEA/bin
+as_a bash -c "cat > $HOMEA/bin/run_scan.sh <<'EOS'
+#!/bin/bash
+/usr/bin/php $APP/scan.php >/dev/null 2>&1
+EOS
+cat > $HOMEA/bin/outer.sh <<'EOS'
+#!/bin/bash
+\$HOME/bin/inner.sh
+EOS
+cat > $HOMEA/bin/inner.sh <<'EOS'
+#!/bin/bash
+curl -s -H 'X-NEPSE-Token: CANARY_TOKEN_HDR' https://trade.kiran-dahal.com.np/nepse/update.php
+EOS
+cat > $HOMEA/bin/secret_wrapper.sh <<'EOS'
+#!/bin/bash
+echo CANARY_WRAPPER_BODY
+EOS
+cat > $HOMEA/bin/other.sh <<'EOS'
+#!/bin/bash
+echo unrelated backup job
+EOS
+chmod 755 $HOMEA/bin/*.sh; chmod 000 $HOMEA/bin/secret_wrapper.sh"
+cat > $T/work/cron.txt <<EOT
+MAILTO=canary.person@example.invalid
+CRON_NOTE=ignored
+# a comment CANARY_COMMENT
+*/3 * * * * /usr/bin/php $APP/scan.php >/dev/null 2>&1
+*/5 * * * * curl -s -H 'X-NEPSE-Token: CANARY_TOKEN_CRON' https://trade.kiran-dahal.com.np/nepse/update.php
+7 * * * * wget -qO- 'https://trade.kiran-dahal.com.np/nepse/update.php?t=CANARY_TOKEN_QS'
+*/10 * * * * $HOMEA/bin/run_scan.sh
+20 * * * * $HOMEA/bin/outer.sh
+* * * * * $HOMEA/bin/secret_wrapper.sh
+0 1 * * * \$SOMETHING/run
+0 2 * * * bash -c "echo CANARY_INLINE"
+0 3 * * * /usr/bin/find /tmp -mtime +7 -delete
+15 4 * * * ~/bin/other.sh
+0 3 1 1 * /usr/bin/php $APP/scan.php
+0 0 * * mon-fri /usr/bin/php $APP/update.php
+* * * * * /usr/bin/php $APP/scan.php
+EOT
+chmod 644 $T/work/cron.txt; TEST_ENV="CRON_FILE=$T/work/cron.txt"; WINDOW_MIN=30
+run cron_classify.sh APP WINDOW_MIN TEST_ENV; printf "%s\n" "$OUT" > /tmp/cron.out; ok "RECOGNIZED job 1: target=scan caller=cli auth=n/a php=/usr/bin/php (PHP 8.3.6) output-redirected=yes" "direct CLI scan job recognized with PHP binary and version"
+ok "caller=http auth=header(compatible)" "curl with header token classified as compatible"; ok "auth=QUERY-STRING-token(incompatible-with-ISO1)" "?t= caller classified as incompatible"
+ok "caller=cli(via-wrapper)" "wrapper script discovered"; ok "target=update caller=http(via-wrapper) auth=header(compatible)" "nested wrapper (2 levels) discovered"
+ok "UNCLASSIFIED job 6: reasons=unreadable-or-large-wrapper" "unreadable wrapper reported UNCLASSIFIED, separately"; ok "reasons=unresolvable-expansion" "\$VAR command reported UNCLASSIFIED"; ok "reasons=inline-shell" "bash -c reported UNCLASSIFIED"
+ok "not-related=2" "unrelated jobs counted, not listed"; ok "CRON_REPORT_INCOMPLETE" "unclassified entries make the report INCOMPLETE (not a pass)"
+ok "fires-in-next-30min=yes" "schedule check: every-minute job fires in window"; ok "fires-in-next-30min=no" "schedule check: Jan-1 job does not"; ok "fires-in-next-30min=unknown" "schedule check: name-based field is 'unknown', not guessed"
+for c in CANARY_TOKEN_HDR CANARY_TOKEN_CRON CANARY_TOKEN_QS CANARY_WRAPPER_BODY CANARY_INLINE CANARY_COMMENT canary.person "https://" "trade.kiran" "*/3" "*/5" "mon-fri" "run_scan" "inner.sh" "outer.sh" "MAILTO" "X-NEPSE"; do chk '! printf "%s" "$OUT" | grep -qF -- "$c"' "no leak of: $c"; done
+chk '! printf "%s" "$OUT" | grep -qE "(^| )[0-9*/,-]+ [0-9*/,-]+ [0-9*/,-]+ [0-9*/,-]+ [0-9*/,-]+ "' "no schedule fields in the output"
+TEST_ENV="CRON_FILE=/nonexistent"; run cron_classify.sh APP WINDOW_MIN TEST_ENV; bad "NOT a pass" "no readable crontab => not a pass"; TEST_ENV=""
+# ---- php facts ----
+run php_facts.sh APP PHP PHP_EXPECT; ok PHP_FACTS_DONE "php_facts runs"; ok "PHP 8.3" "reports the PHP version"; chk '! printf "%s" "$OUT" | grep -q CANARY' "php_facts prints no secrets"
+# ---- local_prep authentication ----
+mkdir -p $T/work/dl_bad; cp $DL/*.tar.gz $T/work/dl_bad/; echo x >> $T/work/dl_bad/nepse-combined-20261130.tar.gz
+N0=$(ls -d /tmp/nepse-rc3.* 2>/dev/null | wc -l); ( cd $T/work && DL=$T/work/dl_bad bash $TB/local_prep.sh ) > $T/work/lp.out 2>&1 && LPRC=0 || LPRC=$?; N1=$(ls -d /tmp/nepse-rc3.* 2>/dev/null | wc -l)
+chk '[ $LPRC != 0 ] && grep -q FAILED $T/work/lp.out && [ $N0 = $N1 ]' "tampered archive stops local_prep BEFORE any extraction (no work dir created)"
+rm -rf $T/work/dl_bad
+summary
+===== END FILE: tests/t80_misc.sh =====

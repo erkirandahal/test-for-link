@@ -1,0 +1,982 @@
+RC3 ISO1 production plan scripts v2 - review copy
+REVIEW COPY - extraction and documentation only. Nothing was executed from this archive.
+
+Source archive: rc3-iso1-prod-plan-scripts-v2.tar.gz
+Archive SHA-256: 7a73371e1ee05b8488953a8104389775b8cdd6ff8707662ed663131fd770cec7
+Archive size: 26535 bytes
+Entries: 19 (18 regular files, 1 directories)
+
+ARCHIVE INVENTORY (tar order)
+type mode size mtime(UTC) sha256 path
+dir  0755 0 1796193755 - rc3-iso1-prod-plan-scripts-v2
+file 0644 1335 1796193755 40a0d4daf09bcf47b2dac3b2e68ec2c64bc44a37eaf6c27b089b805d7e8b09e3 rc3-iso1-prod-plan-scripts-v2/SHA256SUMS
+file 0644 471 1796193755 a4a8b4f0b8c3a63f5090bab6894cf7af02e6b425265a19939a7dc8741ea7e3e8 rc3-iso1-prod-plan-scripts-v2/approved.env
+file 0644 6586 1796193755 9ae2e3e04f0606c128bc08401fa8c52fccb5350a7274c0caa41fc7d8b8bf0b60 rc3-iso1-prod-plan-scripts-v2/backup.sh
+file 0644 7960 1796193755 94b955af30dce4fed83ad51edb9d4684713d57de8b8f7bdde8ccb858eab47900 rc3-iso1-prod-plan-scripts-v2/cfg_facts.php
+file 0644 15681 1796193755 334526416547e0b38dd185d8f96a57b54267ff1aa53f141415bc2ee70bbc7b5d rc3-iso1-prod-plan-scripts-v2/common.sh
+file 0644 6848 1796193755 c666a451a719cda5db535c9c5d68ed0c5b7a137b84b2f7278d96ed721c8ed8c4 rc3-iso1-prod-plan-scripts-v2/cron_classify.sh
+file 0644 7213 1796193755 dfed06331ad52b40feabd26b391411d6d7f21825134edd04f243b9fbc52bb08d rc3-iso1-prod-plan-scripts-v2/deploy.sh
+file 0644 2736 1796193755 64464e73c899aa0e33719efe00bb17899ece5375996b8db384745da8b42b6c6d rc3-iso1-prod-plan-scripts-v2/errlog.sh
+file 0644 693 1796193755 8bf6725ba9770b890483bf2f7d7cb185311aa53dae81492b8a22df3a79db3576 rc3-iso1-prod-plan-scripts-v2/export_daily.sh
+file 0644 844 1796193755 e9d9d4babb9b324f97db57d4fdeb88435ebc6c60ed1399528f80dbdadad03368 rc3-iso1-prod-plan-scripts-v2/inspect_config.sh
+file 0644 3549 1796193755 764088df81304dc7b1e7695d7a72528448d011a606e7790a72acd5c82aa64d02 rc3-iso1-prod-plan-scripts-v2/local_prep.sh
+file 0644 1435 1796193755 388ed4814a91657571faf7e5f2a9bd4ad1a7b1c0a8b11b13defb4e019e72c164 rc3-iso1-prod-plan-scripts-v2/php_facts.sh
+file 0644 1308 1796193755 4187b6566b0a16dda8229669d643883065454f288d4abd4771208c69d6a363fb rc3-iso1-prod-plan-scripts-v2/preflight.sh
+file 0644 4075 1796193755 a51b7273feac5ccbf1e703f76831682bdea7b6b862e6107b6531b4a5c11db9a0 rc3-iso1-prod-plan-scripts-v2/readiness.sh
+file 0644 3520 1796193755 e1078d3ff78d9ab7fb578e510eade6fe13db47b2b58e223e05461a8bfeb18d99 rc3-iso1-prod-plan-scripts-v2/reopen.sh
+file 0644 5964 1796193755 01897eb2f308a7050d098e3d4051dca9d5d8d49001493bd7a470f62eaaf6f895 rc3-iso1-prod-plan-scripts-v2/rollback.sh
+file 0644 3674 1796193755 1eca8a59e86bcda29afd0c17df4b3308e9fd5b2f6843d746adf21fb3430f5bfd rc3-iso1-prod-plan-scripts-v2/rsh_def.sh
+file 0644 3204 1796193755 defce183715dfb031256bd738b3f0e27e3f221372dfd4d47e62aa5568c714215 rc3-iso1-prod-plan-scripts-v2/stage.sh
+
+File markers: BEGIN FILE / END FILE lines carry the path, size in bytes and SHA-256. Content between them is the exact original bytes.
+If an original file has no trailing newline, one separator newline is added before the END marker and the BEGIN line says so; size and SHA-256 always refer to the original.
+
+REVIEW-COPY VERIFICATION RESULTS are in the repository message and in the final report; this file is the verbatim content only.
+
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/SHA256SUMS | size=1335 | sha256=40a0d4daf09bcf47b2dac3b2e68ec2c64bc44a37eaf6c27b089b805d7e8b09e3 | mode=0644 =====
+a4a8b4f0b8c3a63f5090bab6894cf7af02e6b425265a19939a7dc8741ea7e3e8  approved.env
+9ae2e3e04f0606c128bc08401fa8c52fccb5350a7274c0caa41fc7d8b8bf0b60  backup.sh
+94b955af30dce4fed83ad51edb9d4684713d57de8b8f7bdde8ccb858eab47900  cfg_facts.php
+334526416547e0b38dd185d8f96a57b54267ff1aa53f141415bc2ee70bbc7b5d  common.sh
+c666a451a719cda5db535c9c5d68ed0c5b7a137b84b2f7278d96ed721c8ed8c4  cron_classify.sh
+dfed06331ad52b40feabd26b391411d6d7f21825134edd04f243b9fbc52bb08d  deploy.sh
+64464e73c899aa0e33719efe00bb17899ece5375996b8db384745da8b42b6c6d  errlog.sh
+8bf6725ba9770b890483bf2f7d7cb185311aa53dae81492b8a22df3a79db3576  export_daily.sh
+e9d9d4babb9b324f97db57d4fdeb88435ebc6c60ed1399528f80dbdadad03368  inspect_config.sh
+764088df81304dc7b1e7695d7a72528448d011a606e7790a72acd5c82aa64d02  local_prep.sh
+388ed4814a91657571faf7e5f2a9bd4ad1a7b1c0a8b11b13defb4e019e72c164  php_facts.sh
+4187b6566b0a16dda8229669d643883065454f288d4abd4771208c69d6a363fb  preflight.sh
+a51b7273feac5ccbf1e703f76831682bdea7b6b862e6107b6531b4a5c11db9a0  readiness.sh
+e1078d3ff78d9ab7fb578e510eade6fe13db47b2b58e223e05461a8bfeb18d99  reopen.sh
+01897eb2f308a7050d098e3d4051dca9d5d8d49001493bd7a470f62eaaf6f895  rollback.sh
+1eca8a59e86bcda29afd0c17df4b3308e9fd5b2f6843d746adf21fb3430f5bfd  rsh_def.sh
+defce183715dfb031256bd738b3f0e27e3f221372dfd4d47e62aa5568c714215  stage.sh
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/SHA256SUMS =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/approved.env | size=471 | sha256=a4a8b4f0b8c3a63f5090bab6894cf7af02e6b425265a19939a7dc8741ea7e3e8 | mode=0644 =====
+APPROVED_ACCOUNT=kirandah
+APPROVED_APP=/home/kirandah/trade.kiran-dahal.com.np/nepse
+APPROVED_BKROOT=/home/kirandah/deploy-backups
+MIN_DRAIN_SECONDS=30
+BASE_SHA=7ab97f451715c4f06fcebbda9459a9406a07116efc56b5f9c0ec65c2f3b14a4f
+ISO_SHA=0942c6ec76db1b1ce95d03991dd4910a91cd75fa033f7fc8b6378398f4c8f15f
+BASE_TGZ_NAME=nepse-combined-20261130.tar.gz
+ISO_TGZ_NAME=nepse-combined-rc3-20261201-iso1.tar.gz
+BASE_REL=nepse-combined-20261130
+ISO_REL=nepse-combined-rc3-20261201-iso1
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/approved.env =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/backup.sh | size=6586 | sha256=9ae2e3e04f0606c128bc08401fa8c52fccb5350a7274c0caa41fc7d8b8bf0b60 | mode=0644 =====
+# WRITES only inside $BK(.incomplete) and CLOSES THE SITE for the duration of the copy (needs separate authorization 1). Needs: APP BK BASE_ALL DRAIN_SECONDS [MAX_CLOSED_SECONDS]
+# Consistency claim: CONTENT-CONSISTENT and QUIESCED (the whole application folder is renamed away atomically, so no web request or new cron/CLI start can reach it; in-flight
+# processes are drained; hash manifests before and after the tar must be identical). It is NOT a filesystem point-in-time snapshot (no LVM/ZFS/btrfs available to an unprivileged account).
+set -euo pipefail; umask 077
+: "${APP:?}" "${BK:?}" "${BASE_ALL:?}" "${DRAIN_SECONDS:?}"; MAX_CLOSED_SECONDS=${MAX_CLOSED_SECONDS:-600}
+case "$DRAIN_SECONDS$MAX_CLOSED_SECONDS" in ''|*[!0-9]*) die "DRAIN_SECONDS / MAX_CLOSED_SECONDS must be whole numbers";; esac
+[ "$DRAIN_SECONDS" -ge "$MIN_DRAIN_SECONDS" ] || die "DRAIN_SECONDS is below the pinned minimum ($MIN_DRAIN_SECONDS)"
+ident_app; ident_bkroot create; ident_bk new
+time_gate $((MAX_CLOSED_SECONDS + DRAIN_SECONDS + 120))
+WORK=$BK.incomplete; CL=$WORK/closed; CLOSED_NOW=0
+lock_acquire "$BKROOT/.deploy.lock"
+mkdir -m 700 -- "$WORK"; LOG=$WORK/backup.log; JOURNAL=$WORK/journal; : > "$LOG"; : > "$JOURNAL"
+on_exit() {
+  local rc=$?; trap - EXIT INT TERM
+  if [ "$CLOSED_NOW" = 1 ]; then
+    if gate_open "$CL"; then CLOSED_NOW=0; say "site reopened (nothing in the application was modified by the backup)"; else say "SITE REMAINS CLOSED. Recover with reopen.sh (needs authorization)."; fi
+  fi
+  [ "$CLOSED_NOW" = 1 ] || lock_release
+  [ "$rc" = 0 ] || say "BACKUP_INCOMPLETE: $WORK is NOT a verified backup and is never accepted by stage/deploy/rollback"
+  exit "$rc"
+}
+trap on_exit EXIT; trap 'exit 130' INT TERM
+printf '%s\n' "$BASE_ALL" > "$WORK/baseline-all.sha256"
+( cd "$APP" && sha256sum -c --quiet "$WORK/baseline-all.sha256" >/dev/null 2>&1 ) || die "production does not equal the authenticated baseline (checked while open; nothing changed)"
+manifest "$APP" > /dev/null || die "strict tree scan failed while open (nothing changed)"
+say "pre-checks passed; closing the site now (atomic rename) at $(date -u +%H:%M:%SZ)"
+gate_close "$CL"; CLOSED_NOW=1; T0=$SECONDS
+drain "$CL" || die "in-flight processes did not drain; backup not taken"
+say "drained; taking manifests"
+( cd "$CL" && sha256sum -c --quiet "$WORK/baseline-all.sha256" >/dev/null 2>&1 ) || die "closed tree does not equal the baseline"
+manifest "$CL" > "$WORK/tree-before.tsv"; modes "$CL" > "$WORK/modes-before.tsv"
+mkdir -- "$WORK/app-before"; while read -r _ n; do cp -p -- "$CL/$n" "$WORK/app-before/$n"; done < "$WORK/baseline-all.sha256"
+( cd "$WORK/app-before" && sha256sum -c --quiet "$WORK/baseline-all.sha256" >/dev/null 2>&1 ) || die "app-before copy differs from the baseline"
+cp -p -- "$CL/config.php" "$WORK/config.php.pre"; cp -p -- "$CL/.user.ini" "$WORK/user.ini.pre"
+rc=0; tar -C "$CL" --numeric-owner -czf "$WORK/site-full.tgz" -- . 2> "$WORK/tar.err" || rc=$?
+{ [ "$rc" = 0 ] && [ ! -s "$WORK/tar.err" ]; } || die "tar exit $rc or warnings in tar.err: backup NOT valid"
+manifest "$CL" > "$WORK/tree-after.tsv"; modes "$CL" > "$WORK/modes-after.tsv"
+cmp -s "$WORK/tree-before.tsv" "$WORK/tree-after.tsv" || { say "INCONSISTENT: files changed during the backup:"; cls "$WORK/tree-before.tsv" "$WORK/tree-after.tsv"; die "backup is not content-consistent"; }
+cmp -s "$WORK/modes-before.tsv" "$WORK/modes-after.tsv" || die "permissions/owners/types changed during the backup"
+cmp -s -- "$CL/config.php" "$WORK/config.php.pre" && cmp -s -- "$CL/.user.ini" "$WORK/user.ini.pre" || die "config.php or .user.ini changed during the backup"
+APP_DEVINO_CL=$(stat -c %d:%i -- "$CL"); [ "$APP_DEVINO_CL" = "$APP_DEVINO" ] || die "closed tree identity differs"
+CLOSED_SECONDS=$((SECONDS - T0))
+gate_open "$CL" || die "could not reopen the site"; CLOSED_NOW=0
+say "site reopened after ${CLOSED_SECONDS}s closed"
+[ "$CLOSED_SECONDS" -le "$MAX_CLOSED_SECONDS" ] || say "WARNING: the site was closed ${CLOSED_SECONDS}s, longer than the ${MAX_CLOSED_SECONDS}s authorized budget"
+# ---- verification of the archive itself (site is open again; these read only the archive and the sealed manifests) ----
+gzip -t "$WORK/site-full.tgz"
+[ -z "$(tar -tvzf "$WORK/site-full.tgz" | grep -v '^[-d]' || true)" ] || die "archive holds links or special files"
+[ "$(tar -tzf "$WORK/site-full.tgz" | grep -vc '/$')" = "$(wc -l < "$WORK/tree-before.tsv")" ] || die "archive file count differs from the hashed tree"
+mkdir -m 700 -- "$WORK/verify"; tar -xzf "$WORK/site-full.tgz" -C "$WORK/verify" --no-same-owner -p
+manifest "$WORK/verify" > "$WORK/tree-restore.tsv"
+cmp -s "$WORK/tree-before.tsv" "$WORK/tree-restore.tsv" || { say "RESTORE REHEARSAL MISMATCH:"; cls "$WORK/tree-before.tsv" "$WORK/tree-restore.tsv"; die "restore rehearsal failed"; }
+modes "$WORK/verify" > "$WORK/modes-restore.tsv"
+cmp -s "$WORK/modes-before.tsv" "$WORK/modes-restore.tsv" || die "restore rehearsal: permissions/owners/types differ from the live tree"
+rm -rf --one-file-system -- "$WORK/verify" "$WORK/tree-after.tsv" "$WORK/modes-after.tsv" "$WORK/modes-restore.tsv" "$WORK/tree-restore.tsv"   # scratch copy held config.php
+# ---- bind and seal ----
+( cd "$WORK" && sha256sum site-full.tgz > site-full.sha256 )
+{ printf 'SCHEMA=2\nACCOUNT=%s\nUID=%s\nHOST=%s\nAPP=%s\nAPP_DEVINO=%s\nBKROOT=%s\nBK=%s\nSTAMP=%s\nBASE_ALL_SHA=%s\nCREATED=%s\n' \
+    "$ACCT" "$UIDN" "$(hostname)" "$APP" "$APP_DEVINO" "$BKROOT" "$BK" "$STAMP" "$(hash_of "$WORK/baseline-all.sha256")" "$(date -u +%Y%m%dT%H%M%SZ)"
+  printf 'CONSISTENCY=content-consistent+quiesced-by-atomic-rename (NOT a filesystem snapshot)\nCLOSED_SECONDS=%s\n' "$CLOSED_SECONDS"; } > "$WORK/BINDING"
+( cd "$WORK" && sha256sum BINDING baseline-all.sha256 tree-before.tsv modes-before.tsv site-full.sha256 site-full.tgz config.php.pre user.ini.pre app-before/* > SEAL.sha256 \
+  && chmod 400 BINDING baseline-all.sha256 tree-before.tsv modes-before.tsv site-full.sha256 site-full.tgz config.php.pre user.ini.pre app-before/* SEAL.sha256 )
+SEAL_SHA=$(hash_of "$WORK/SEAL.sha256")
+[ ! -e "$CL" ] || die "closed tree still present"
+jlog "BACKUP_SEALED seal=$SEAL_SHA"; LOG=""
+mv -T -- "$WORK" "$BK"          # publishing: only now does the name $BK exist
+lock_release; trap - EXIT INT TERM
+say "BACKUP_VERIFIED files=$(wc -l < "$BK/tree-before.tsv") closed_seconds=$CLOSED_SECONDS consistency=content-consistent+quiesced (NOT a filesystem point-in-time snapshot) archive_sha256=$(cut -d' ' -f1 "$BK/site-full.sha256")"
+say "SEAL_SHA=$SEAL_SHA   <- record this; stage/deploy/rollback require it"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/backup.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/cfg_facts.php | size=7960 | sha256=94b955af30dce4fed83ad51edb9d4684713d57de8b8f7bdde8ccb858eab47900 | mode=0644 =====
+<?php
+// STATIC INSPECTION. config.php is read as TEXT and lexed with token_get_all(); it is never include()d, require()d, eval()d or otherwise executed.
+// Output is facts only: no secret, token, ntfy topic or e-mail address is ever printed. Anything that is not a plain literal is reported as NON-LITERAL / UNDETERMINED, never evaluated.
+$f = $argv[1] ?? '';
+function out($k, $v) { echo $k, ': ', $v, "\n"; }
+if (!function_exists('token_get_all') || !function_exists('filter_var')) { out('INSPECTION', 'UNAVAILABLE (tokenizer or filter extension missing)'); exit(3); }
+$st = ($f === '') ? false : @lstat($f);
+if ($st === false || is_link($f) || !is_file($f) || $st['size'] > 262144) { out('config.php', 'UNREADABLE_OR_UNEXPECTED (missing, symlink, not a regular file, or larger than 256 KiB)'); exit(2); }
+$src = @file_get_contents($f);
+if ($src === false) { out('config.php', 'UNREADABLE'); exit(2); }
+if (strpos($src, "\0") !== false) { out('config.php', 'NOT_TEXT (NUL byte)'); exit(2); }
+$raw = @token_get_all($src);
+$t = [];
+foreach ($raw as $x) {
+  if (is_array($x)) { if (in_array($x[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT, T_OPEN_TAG], true)) continue; $t[] = [$x[0], $x[1]]; }
+  else $t[] = [null, $x];
+}
+$n = count($t);
+$inline = false; $danger = false; $other = 0; $dyn = 0;
+foreach ($t as $x) {
+  if ($x[0] === T_INLINE_HTML || $x[0] === T_CLOSE_TAG) $inline = true;
+  if (in_array($x[0], [T_EVAL, T_INCLUDE, T_INCLUDE_ONCE, T_REQUIRE, T_REQUIRE_ONCE, T_EXIT, T_FUNCTION, T_CLASS, T_NEW], true) || $x[1] === '`') $danger = true;
+}
+function lit(array $a, string $cfgdir) {   // returns ['s'|'n'|'b'|'z'|'a', value] or null when not a plain literal
+  $c = count($a);
+  if ($c === 1) {
+    [$ty, $tx] = $a[0];
+    if ($ty === T_CONSTANT_ENCAPSED_STRING) {
+      $q = $tx[0]; $in = substr($tx, 1, -1);
+      if ($q === "'") return ['s', str_replace(["\\\\", "\\'"], ["\\", "'"], $in)];
+      if (strpbrk($in, '\\$') !== false) return null;
+      return ['s', $in];
+    }
+    if ($ty === T_LNUMBER || $ty === T_DNUMBER) return ['n', $tx];
+    if ($ty === T_STRING) { $l = strtolower($tx); if ($l === 'true') return ['b', true]; if ($l === 'false') return ['b', false]; if ($l === 'null') return ['z', null]; }
+    if ($ty === T_DIR) return ['s', $cfgdir];
+    return null;
+  }
+  if ($c === 3 && $a[0][0] === T_DIR && $a[1][1] === '.' && $a[2][0] === T_CONSTANT_ENCAPSED_STRING && $a[2][1][0] === "'") return ['s', $cfgdir . str_replace(["\\\\", "\\'"], ["\\", "'"], substr($a[2][1], 1, -1))];
+  // array literal: array( ... ) or [ ... ] holding only plain literals (optionally with => keys)
+  $first = $a[0][1]; $isarr = (($a[0][0] === T_ARRAY && ($a[1][1] ?? '') === '(' && end($a)[1] === ')') || ($first === '[' && end($a)[1] === ']'));
+  if ($isarr) {
+    $body = array_slice($a, ($first === '[') ? 1 : 2, -1); $cnt = 0; $cur = []; $ok = true;
+    $flush = function () use (&$cur, &$cnt, &$ok, $cfgdir) { if ($cur) { $v = $cur; $p = null; foreach ($v as $i => $z) if ($z[1] === '=>') $p = $i; if ($p !== null) $v = array_slice($v, $p + 1); if (lit($v, $cfgdir) === null) $ok = false; $cnt++; $cur = []; } };
+    foreach ($body as $z) { if ($z[1] === ',') $flush(); else $cur[] = $z; }
+    $flush();
+    return $ok ? ['a', $cnt] : null;
+  }
+  return null;
+}
+$defs = [];   // NAME => ['plain' => bool, 'lit' => ...|null]
+$bd = []; $dpt = 0;   // brace depth before each token: a define() inside any { } block (if/else/function/class) is "nested", never "plain"
+foreach ($t as $k => $x) { if ($x[0] === null && $x[1] === '}') $dpt--; $bd[$k] = $dpt; if ($x[0] === null && $x[1] === '{') $dpt++; }
+for ($i = 0; $i < $n; $i++) {
+  $isDefine = ($t[$i][0] === T_STRING && strtolower($t[$i][1]) === 'define' && ($t[$i + 1][1] ?? '') === '(');
+  $isConst = ($t[$i][0] === T_CONST && ($t[$i + 1][0] ?? null) === T_STRING && ($t[$i + 2][1] ?? '') === '=');
+  if (!$isDefine && !$isConst) continue;
+  $plain = ($bd[$i] === 0) && (($i === 0) || in_array($t[$i - 1][1], [';', '}'], true));
+  if ($isDefine) {
+    $j = $i + 2; $depth = 1; $args = [[]]; 
+    for (; $j < $n; $j++) { $s = $t[$j][1]; if (($t[$j][0] === null) && ($s === '(' || $s === '[')) $depth++; if (($t[$j][0] === null) && ($s === ')' || $s === ']')) { $depth--; if ($depth === 0) break; } if ($depth === 1 && $s === ',' && $t[$j][0] === null) { $args[] = []; continue; } $args[count($args) - 1][] = $t[$j]; }
+    if ($j >= $n) { $dyn++; continue; }
+    if (count($args[0]) !== 1 || $args[0][0][0] !== T_CONSTANT_ENCAPSED_STRING) { $dyn++; continue; }
+    $name = substr($args[0][0][1], 1, -1); $val = $args[1] ?? [];
+  } else {
+    $name = $t[$i + 1][1]; $j = $i + 3; $val = [];
+    for (; $j < $n && $t[$j][1] !== ';'; $j++) $val[] = $t[$j];
+  }
+  $defs[$name] = ['plain' => $plain, 'lit' => lit($val, dirname($f))];
+}
+// anything else at statement level that is not a define()/const is counted only (never evaluated)
+$other = 0; $depth = 0; $stmt = [];
+foreach ($t as $x) { if ($x[0] === null && $x[1] === ';' && $depth === 0) { if ($stmt) { $h = $stmt[0]; if (!(($h[0] === T_STRING && strtolower($h[1]) === 'define') || $h[0] === T_CONST || $h[0] === T_DECLARE)) $other++; } $stmt = []; continue; } if ($x[0] === null && ($x[1] === '(' || $x[1] === '[' || $x[1] === '{')) $depth++; if ($x[0] === null && ($x[1] === ')' || $x[1] === ']' || $x[1] === '}')) $depth--; $stmt[] = $x; }
+if ($stmt) $other++;
+out('tokenizer', 'ok (static lexing only; nothing executed)');
+out('constructs', 'other_statements=' . $other . ' dynamic_defines=' . $dyn . ' inline_html_or_close_tag=' . ($inline ? 'yes' : 'no') . ' include_eval_exit_function_class_or_backtick=' . ($danger ? 'yes' : 'no'));
+$caveat = ($dyn > 0 || $danger || $other > 0) ? ' [config has non-define content: an undefined-by-name flag cannot be proven absent at run time]' : '';
+foreach (['ND_PUSH_DISABLE', 'ND_MAIL_DISABLE', 'ND_TEST_FAULTS', 'ND_ALLOW_QUERY_TOKEN'] as $c) {
+  if (isset($defs[$c])) out($c, 'DEFINED textually' . ($defs[$c]['plain'] ? '' : ' (inside conditional/nested code)') . ' (must be absent in production)');
+  else out($c, 'absent by name' . $caveat);
+}
+function show(array $defs, string $c, callable $fmt) { if (!isset($defs[$c])) return 'ABSENT'; $d = $defs[$c]; if ($d['lit'] === null) return 'defined, NON-LITERAL (not evaluated: UNDETERMINED)'; return ($d['plain'] ? '' : 'defined conditionally; ') . $fmt($d['lit']); }
+out('NEPSE_PUSH_SUBJECT', show($defs, 'NEPSE_PUSH_SUBJECT', function ($l) { if ($l[0] === 's' && strlen($l[1]) <= 120 && preg_match('#^https://[A-Za-z0-9.-]+(/[A-Za-z0-9._~/-]*)?$#', $l[1])) return 'defined, ' . $l[1]; return 'defined, value not shown (not a plain https URL, or not a string)'; }));
+foreach (['ALERT_EMAIL', 'ALERT_FROM'] as $c) out($c, show($defs, $c, function ($l) { if ($l[0] !== 's') return 'defined, NOT a string'; return filter_var($l[1], FILTER_VALIDATE_EMAIL) ? 'defined, valid address (not shown)' : 'defined, NOT a valid address (not shown)'; }));
+out('NTFY_TOPIC', show($defs, 'NTFY_TOPIC', function ($l) { return ($l[0] === 's' && $l[1] === '') ? 'defined, empty' : 'defined, set (not shown)'; }));
+out('ND_TRUSTED_PROXIES', show($defs, 'ND_TRUSTED_PROXIES', function ($l) { return $l[0] === 'a' ? 'defined, ' . $l[1] . ' entries' : 'defined, not an array literal'; }));
+foreach (['NEPSE_SECRET', 'NEPSE_TOKEN', 'NEPSE_SETUP'] as $c) out($c, !isset($defs[$c]) ? 'MISSING' : show($defs, $c, function ($l) { return ($l[0] === 's' && $l[1] !== '') ? 'defined, non-empty (not shown)' : 'defined, EMPTY or not a string'; }));
+$dd = $defs['NEPSE_DATA'] ?? null;
+if ($dd === null) out('NEPSE_DATA resolves to <app>/data', 'NO (not defined)');
+elseif ($dd['lit'] === null || $dd['lit'][0] !== 's') out('NEPSE_DATA resolves to <app>/data', 'UNDETERMINED (non-literal expression; not evaluated)');
+else { $a = @realpath($dd['lit'][1]); $b = @realpath(dirname($f) . '/data'); out('NEPSE_DATA resolves to <app>/data', ($a !== false && $a === $b) ? 'yes' : 'NO'); }
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/cfg_facts.php =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/common.sh | size=15681 | sha256=334526416547e0b38dd185d8f96a57b54267ff1aa53f141415bc2ee70bbc7b5d | mode=0644 =====
+# --- shared helpers (sent ahead of every remote script; part of the verified bundle) ---
+TAB=$(printf '\t')
+if [ -z "${SAY_FD:-}" ]; then exec 9>&1; SAY_FD=9; fi   # messages go to the ORIGINAL stdout even when a command's stdout is redirected or captured
+say() { printf '%s\n' "$*" >&"${SAY_FD:-1}" 2>/dev/null || true; if [ -n "${LOG:-}" ]; then printf '%s\n' "$*" >> "$LOG" 2>/dev/null || true; fi; return 0; }
+die() { say "STOP: $*"; exit 1; }
+jlog() { if [ -n "${JOURNAL:-}" ]; then printf '%s %s\n' "$(date -u +%Y%m%dT%H%M%SZ)" "$*" >> "$JOURNAL" 2>/dev/null || true; fi; return 0; }
+
+# ---------- paths, identity, ownership ----------
+# ident_bkroot modes: exist | create (mkdir -m 700 if absent) | peek (read-only; tolerate absence)
+ok_path() { case "$1" in /*) ;; *) return 1;; esac; case "$1" in *[!A-Za-z0-9._/-]*|*//*|*/./*|*/../*|*/.|*/..|*/) return 1;; esac; return 0; }
+chain_ok() {   # every component from / down to $1 must be a real directory (no symlink), owned by root or this account, not writable by group/other
+  local rest p="" c o m uid; rest=${1#/}; uid=$(id -u)
+  while :; do
+    c=${rest%%/*}; p="$p/$c"
+    if [ ! -d "$p" ] || [ -L "$p" ]; then say "path component missing, not a directory, or a symlink: $p"; return 1; fi
+    read -r o m < <(stat -c '%u %a' -- "$p") || return 1
+    case "$o" in 0|"$uid") ;; *) say "path component owned by another account: $p"; return 1;; esac
+    if [ $(( 8#$m & 8#022 )) -ne 0 ]; then say "path component writable by group/other: $p (mode $m)"; return 1; fi
+    case "$rest" in */*) rest=${rest#*/};; *) break;; esac
+  done
+  return 0
+}
+ident_app() {   # $1 = closed: the site is already closed by an earlier run (APP must NOT exist; its identity comes from the backup binding/journal)
+  local uid acct home
+  uid=$(id -u); acct=$(id -un)
+  [ "$uid" != 0 ] || die "running as root"
+  [ "$acct" = "$APPROVED_ACCOUNT" ] || die "logged in as a different account than the approved one"
+  home=$(getent passwd "$acct" | cut -d: -f6); HOMEC=$(readlink -e -- "$home") || die "account home not found"
+  [ "$home" = "$HOMEC" ] || die "account home is not a canonical path (symlinked component): $home"
+  [ "$APP" = "$APPROVED_APP" ] || die "APP is not the exact approved production path"
+  ok_path "$APP" || die "APP has an unsafe form"
+  case "$APP" in "$HOMEC"/*) ;; *) die "APP is outside the account home";; esac
+  APPD=$(dirname "$APP"); UIDN=$uid; ACCT=$acct
+  [ "$(readlink -e -- "$APPD" || true)" = "$APPD" ] || die "parent of APP is missing or not canonical (symlink in path)"
+  chain_ok "$APPD" || die "parent of APP failed the ownership/permission check"
+  [ "$(stat -c %u -- "$APPD")" = "$uid" ] || die "parent of APP is not owned by this account"
+  [ -w "$APPD" ] || die "parent of APP is not writable (needed for the atomic close/open rename)"
+  APP_DEV=$(stat -c %d -- "$APPD")
+  if [ "${1:-open}" = closed-nocheck ]; then return 0; fi   # caller decides what an existing path at APP means
+  if [ "${1:-open}" = closed ]; then
+    [ ! -e "$APP" ] && [ ! -L "$APP" ] || die "the application path exists although a closed site was expected"
+    return 0
+  fi
+  [ -e "$APP" ] || die "the application path does not exist: the site may be CLOSED by an interrupted run (look for a .deploy.lock, <BK>.incomplete/closed or <BK>/closed under the backup root; recover with reopen.sh or rollback.sh)"
+  [ "$(readlink -e -- "$APP" || true)" = "$APP" ] || die "APP is not canonical (a path component is a symlink)"
+  chain_ok "$APP" || die "APP path chain failed the ownership/permission check"
+  [ "$(stat -c %u -- "$APP")" = "$uid" ] || die "APP is not owned by this account"
+  [ "$(stat -c %d -- "$APP")" = "$APP_DEV" ] || die "APP is a mount point or on another filesystem"
+  [ -d "$APP/data" ] && [ ! -L "$APP/data" ] && [ "$(stat -c %u -- "$APP/data")" = "$uid" ] || die "APP/data missing, symlinked or not owned by this account"
+  [ -z "$(find "$APP" ! -uid "$uid" -print -quit 2>/dev/null)" ] || die "files inside APP owned by another account"
+  [ -z "$(find "$APP/data" -perm -o+w ! -type l -print -quit 2>/dev/null)" ] || die "world-writable entry inside APP/data"
+  APP_DEVINO=$(stat -c %d:%i -- "$APP")
+  return 0
+}
+ident_bkroot() {   # $1 = create|exist
+  local m
+  BKROOT=$APPROVED_BKROOT; ok_path "$BKROOT" || die "BKROOT has an unsafe form"
+  case "$BKROOT" in "$HOMEC"/*) ;; *) die "backup root is outside this account's home (wrong-account backup path)";; esac
+  case "$BKROOT/" in "$APP"/*) die "backup root is inside APP";; esac
+  case "$APP/" in "$BKROOT"/*) die "APP is inside the backup root";; esac
+  if [ ! -e "$BKROOT" ] && [ ! -L "$BKROOT" ]; then
+    chain_ok "$(dirname "$BKROOT")" || die "parent of backup root failed the path check"
+    [ "$(stat -c %d -- "$(dirname "$BKROOT")")" = "$APP_DEV" ] || die "backup root would be on another filesystem"
+    case "${1:-exist}" in
+      peek) say "NOTE: backup root does not exist yet (backup.sh would create it with mode 700)"; return 0;;
+      create) mkdir -m 700 -- "$BKROOT" || die "cannot create backup root";;
+      *) die "backup root does not exist";;
+    esac
+  fi
+  [ "$(readlink -e -- "$BKROOT" || true)" = "$BKROOT" ] || die "backup root is not canonical (symlink in path)"
+  chain_ok "$BKROOT" || die "backup root failed the path check"
+  [ "$(stat -c %u -- "$BKROOT")" = "$UIDN" ] || die "backup root not owned by this account"
+  m=$(stat -c %a -- "$BKROOT"); [ $(( 8#$m & 8#077 )) -eq 0 ] || die "backup root is accessible to group/other (mode $m)"
+  [ "$(stat -c %d -- "$BKROOT")" = "$APP_DEV" ] && [ "$(stat -c %d -- "$APPD")" = "$APP_DEV" ] || die "APP and backup root are on different filesystems: the atomic rename gate cannot be used"
+  return 0
+}
+ident_bk() {   # $1 = exist|new   (BK must be exactly BKROOT/rc3-iso1-YYYYMMDD-HHMMSS)
+  local m
+  case "$BK" in "$BKROOT"/rc3-iso1-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]) ;; *) die "BK is not BKROOT/rc3-iso1-<YYYYMMDD-HHMMSS>";; esac
+  STAMP=${BK##*/rc3-iso1-}
+  if [ "$1" = new ]; then
+    [ ! -e "$BK" ] && [ ! -L "$BK" ] && [ ! -e "$BK.incomplete" ] && [ ! -L "$BK.incomplete" ] || die "BK or BK.incomplete already exists: use a new stamp"
+  else
+    [ -d "$BK" ] && [ ! -L "$BK" ] || die "BK missing or symlink (an unfinished backup is never accepted)"
+    [ "$(readlink -e -- "$BK" || true)" = "$BK" ] || die "BK not canonical"
+    [ "$(stat -c %u -- "$BK")" = "$UIDN" ] || die "BK not owned by this account"
+    m=$(stat -c %a -- "$BK"); [ $(( 8#$m & 8#077 )) -eq 0 ] || die "BK accessible to group/other (mode $m)"
+  fi
+  return 0
+}
+php_ok() {   # the PHP binary: absolute, executable, root-owned, not group/other writable, PHP 8.2.x
+  case "$PHP" in /*) ;; *) return 1;; esac; ok_path "$PHP" || return 1
+  [ -x "$PHP" ] && [ -f "$PHP" ] && [ "$(stat -c %u -- "$(readlink -e -- "$PHP")")" = 0 ] || return 1
+  [ "$("$PHP" -r 'echo PHP_MAJOR_VERSION.".".PHP_MINOR_VERSION;' 2>/dev/null || true)" = "${PHP_EXPECT:-8.2}" ]
+}
+
+# ---------- time gate: no override exists ----------
+time_gate() {   # $1 = seconds the operation may need; refuses if any minute from now to now+$1+300s lies in Mon-Fri 10:50-15:40 NPT (UTC+5:45)
+  local now t end dow hm days
+  now=$(date -u +%s); end=$((now + $1 + 300)); t=$((now + 20700))
+  while [ "$t" -le $((end + 20700)) ]; do
+    days=$((t / 86400)); dow=$(( (days + 3) % 7 + 1 )); hm=$(( (t % 86400) / 3600 * 100 + (t % 3600) / 60 ))
+    if [ "$dow" -le 5 ] && [ "$hm" -ge 1050 ] && [ "$hm" -le 1540 ]; then die "the operation would touch the NEPSE session window (Mon-Fri 10:50-15:40 NPT); there is no override"; fi
+    t=$((t + 60))
+  done
+  return 0
+}
+
+# ---------- manifests: symlinks, special files, hardlinks and odd names are explicit failures ----------
+manifest() {   # $1 root -> "path<TAB>sha256", C-sorted
+  local r=$1 x
+  [ -d "$r" ] && [ ! -L "$r" ] || { say "manifest: root missing or a symlink"; return 1; }
+  x=$(cd "$r" && find . ! -type f ! -type d -printf '%y:%p\n' | head -3 | tr '\n' ' ') || return 1
+  [ -z "$x" ] || { say "manifest: symlink or special file present: $x"; return 1; }
+  x=$(cd "$r" && find . -name '*[!A-Za-z0-9._-]*' -printf '%p\n' | head -3 | tr '\n' ' ') || return 1
+  [ -z "$x" ] || { say "manifest: unusual file name present: $x"; return 1; }
+  x=$(cd "$r" && find . -type f -links +1 -printf '%p\n' | head -3 | tr '\n' ' ') || return 1
+  [ -z "$x" ] || { say "manifest: hard-linked file present: $x"; return 1; }
+  ( set -euo pipefail; cd "$r"
+    find . -type f -print0 | LC_ALL=C sort -z | while IFS= read -r -d '' p; do
+      h=$(sha256sum < "$p") || exit 1
+      printf '%s\t%s\n' "$p" "${h%% *}"
+    done | LC_ALL=C sort ) || { say "manifest: a file could not be read"; return 1; }
+}
+modes() { ( cd "$1" && find . -printf '%p\t%y\t%m\t%u\n' | LC_ALL=C sort ); }   # path, type, mode, owner
+miss() { LC_ALL=C join -t "$TAB" --check-order -j1 -v1 "$1" "$2" | cut -f1; }
+newf() { LC_ALL=C join -t "$TAB" --check-order -j1 -v2 "$1" "$2" | cut -f1; }
+chgd() { LC_ALL=C join -t "$TAB" --check-order -j1 -o 0,1.2,2.2 "$1" "$2" | awk -F"$TAB" '$2!=$3{print $1}'; }
+cls()  { say "MISSING:"; miss "$1" "$2" | head -20 | while IFS= read -r l; do say "  $l"; done; say "NEW:"; newf "$1" "$2" | head -20 | while IFS= read -r l; do say "  $l"; done; say "CHANGED:"; chgd "$1" "$2" | head -20 | while IFS= read -r l; do say "  $l"; done; }
+code() { awk -F"$TAB" 'index($1,"./data/")!=1' "$1"; }
+data() { awk -F"$TAB" 'index($1,"./data/")==1' "$1"; }
+hash_of() { local h; h=$(sha256sum < "$1") || return 1; printf '%s' "${h%% *}"; }
+
+# ---------- single-run lock (a dead owner is never stolen automatically) ----------
+LOCK_HELD=0
+pstart() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | awk '{print $20}'; }
+lock_acquire() {   # $1 = lock dir inside BKROOT
+  LOCKD=$1; local p st b
+  if mkdir -m 700 -- "$LOCKD" 2>/dev/null; then
+    printf '%s %s %s\n' "$$" "$(pstart $$)" "${STAMP:-none}" > "$LOCKD/owner"; LOCK_HELD=1; return 0
+  fi
+  read -r p st b < "$LOCKD/owner" 2>/dev/null || die "lock exists but its owner file is unreadable (manual review): $LOCKD"
+  if [ -r "/proc/$p/stat" ] && [ "$(pstart "$p")" = "$st" ]; then die "another run is active (pid $p)"; fi
+  if [ "${TAKEOVER_STALE:-}" = "$b" ] && [ "$b" = "${STAMP:-none}" ] && [ "$b" != none ]; then
+    printf '%s %s %s\n' "$$" "$(pstart $$)" "$b" > "$LOCKD/owner"; LOCK_HELD=1; say "took over a stale lock left by a dead run of the same backup ($b)"; return 0
+  fi
+  die "STALE LOCK from a dead run of backup '$b': nothing proceeds until it is recovered (reopen.sh / rollback.sh with TAKEOVER_STALE=$b)"
+}
+lock_release() { if [ "$LOCK_HELD" = 1 ]; then rm -rf --one-file-system -- "$LOCKD"; LOCK_HELD=0; fi; return 0; }
+
+# ---------- quiescence gate: ONE atomic rename of the whole application folder ----------
+# While closed, the application path does not exist: web requests get 404, cron/CLI callers cannot open scan.php/update.php,
+# and the ten-file swap happens where nothing can see it. Re-opening is one more atomic rename. Same filesystem only (no copy fallback).
+gate_close() {   # $1 = destination (inside BK or BK.incomplete)
+  [ -d "$APP" ] && [ ! -L "$APP" ] || die "APP missing or a symlink at close time"
+  [ ! -e "$1" ] && [ ! -L "$1" ] || die "closed-tree destination already exists"
+  [ "$(stat -c %d -- "$(dirname "$1")")" = "$APP_DEV" ] || die "destination is on another filesystem"
+  [ "$(stat -c %d:%i -- "$APP")" = "$APP_DEVINO" ] || die "APP changed identity since the identity check"
+  jlog "CLOSING dest=$1 devino=$APP_DEVINO"
+  mv -T -- "$APP" "$1" || { jlog "CLOSE_FAILED"; die "rename failed (nothing changed)"; }
+  [ ! -e "$APP" ] && [ -d "$1" ] || die "close did not take effect as expected"
+  jlog "CLOSED"; return 0
+}
+gate_open() {   # $1 = closed tree
+  [ -d "$1" ] && [ ! -L "$1" ] || { say "no closed tree at the expected place"; return 1; }
+  if [ -e "$APP" ] || [ -L "$APP" ]; then say "STRAY: something exists at the application path while the site is closed (a process re-created it). NOT reopening; the closed tree is intact at $1"; return 1; fi
+  [ "$(stat -c %d:%i -- "$1")" = "$APP_DEVINO" ] || { say "closed tree is not the directory that was closed (device:inode differs)"; return 1; }
+  jlog "OPENING"; mv -T -- "$1" "$APP" || { say "reopen rename failed"; return 1; }
+  [ "$(stat -c %d:%i -- "$APP")" = "$APP_DEVINO" ] || { say "reopened directory identity differs"; return 1; }
+  jlog "REOPENED"; return 0
+}
+procs_busy() {   # $1 = closed tree. Counts OTHER processes of this account that hold an open file under it or name APP/the tree on their command line
+  local d pid n=0 skip=" $$ " pp t fd hit me; me=$(id -u); pp=$$
+  while [ "${pp:-0}" -gt 1 ]; do pp=$(sed 's/.*) //' "/proc/$pp/stat" 2>/dev/null | awk '{print $2}'); skip="$skip$pp "; done
+  for d in /proc/[0-9]*; do
+    pid=${d#/proc/}; case "$skip" in *" $pid "*) continue;; esac
+    [ "$(stat -c %u "$d" 2>/dev/null || true)" = "$me" ] || continue
+    hit=0
+    for fd in "$d"/fd/*; do t=$(readlink "$fd" 2>/dev/null) || continue; case "$t" in "$1"/*|"$1"|"$APP"/*|"$APP") hit=1; break;; esac; done
+    if [ "$hit" = 0 ] && tr '\0' ' ' < "$d/cmdline" 2>/dev/null | grep -qF -e "$APP/" -e "$1/"; then hit=1; fi
+    [ "$hit" = 0 ] || n=$((n+1))
+  done
+  printf '%s' "$n"
+}
+drain() {   # $1 = closed tree; waits at least DRAIN_SECONDS (covers web requests that cannot be enumerated) AND until 3 consecutive clean samples
+  local t0=$SECONDS n clean=0 max=$((DRAIN_SECONDS + ${DRAIN_EXTRA:-120}))
+  while :; do
+    n=$(procs_busy "$1"); if [ "$n" = 0 ]; then clean=$((clean+1)); else clean=0; fi
+    if [ $((SECONDS - t0)) -ge "$DRAIN_SECONDS" ] && [ "$clean" -ge 3 ]; then return 0; fi
+    if [ $((SECONDS - t0)) -ge "$max" ]; then say "drain timeout: $n process(es) of this account still hold files under the closed tree or run from it"; return 1; fi
+    sleep 1
+  done
+}
+
+# ---------- release state of the ten changed files ----------
+release_state() {   # $1 tree; OLD_TEN/NEW_TEN = "sha  name" lists. Prints ten letters: O=baseline N=ISO1 ?=anything else
+  local f s="" h o n
+  for f in $CHG; do
+    if [ ! -f "$1/$f" ] || [ -L "$1/$f" ]; then s="${s}?"; continue; fi
+    h=$(hash_of "$1/$f") || { s="${s}?"; continue; }
+    o=$(printf '%s\n' "$OLD_TEN" | awk -v n="$f" '$2==n{print $1}'); n=$(printf '%s\n' "$NEW_TEN" | awk -v n="$f" '$2==n{print $1}')
+    if [ "$h" = "$o" ]; then s="${s}O"; elif [ "$h" = "$n" ]; then s="${s}N"; else s="${s}?"; fi
+  done
+  printf '%s' "$s"
+}
+# ---------- binding and seal ----------
+bind_get() { sed -n "s/^$1=//p" "$BK/BINDING" | head -1; }
+bind_check() {
+  [ -f "$BK/BINDING" ] || die "BINDING missing: not a verified backup"
+  [ "$(bind_get SCHEMA)" = 2 ] && [ "$(bind_get ACCOUNT)" = "$ACCT" ] && [ "$(bind_get UID)" = "$UIDN" ] && [ "$(bind_get APP)" = "$APP" ] \
+    && [ "$(bind_get BKROOT)" = "$BKROOT" ] && [ "$(bind_get BK)" = "$BK" ] && [ "$(bind_get HOST)" = "$(hostname)" ] || die "backup is bound to a different account, host, application path or backup path"
+  [ "$(bind_get APP_DEVINO)" = "$APP_DEVINO" ] || die "backup is bound to a different application directory (device:inode differs)"
+  return 0
+}
+seal_check() {   # SEAL_SHA is the value printed by backup.sh
+  [ -f "$BK/SEAL.sha256" ] || die "SEAL missing: not a verified backup"
+  [ "$(hash_of "$BK/SEAL.sha256")" = "${SEAL_SHA:-x}" ] || die "SEAL hash differs from the value printed by the backup run"
+  ( cd "$BK" && sha256sum -c --quiet SEAL.sha256 >/dev/null 2>&1 ) || die "a sealed backup file changed"
+  ( cd "$BK/app-before" && sha256sum -c --quiet "$BK/baseline-all.sha256" >/dev/null 2>&1 ) || die "app-before no longer equals the authenticated baseline"
+  return 0
+}
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/common.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/cron_classify.sh | size=6848 | sha256=c666a451a719cda5db535c9c5d68ed0c5b7a137b84b2f7278d96ed721c8ed8c4 | mode=0644 =====
+# READ-ONLY. Reports recognized, unclassified and unrelated cron entries SEPARATELY, using a fixed vocabulary only.
+# NEVER printed: raw cron lines, schedules, tokens, URLs, wrapper paths, recipient addresses, MAILTO. Printed: job number, target, caller type, auth class, PHP binary path + version, flags.
+# Discovery: the command itself, plus wrapper scripts it names (absolute, ~/ or $HOME/ paths; up to 3 levels, 8 files, 64 KiB each). Needs: APP [WINDOW_MIN=30]
+set -u -o pipefail; set -f
+: "${APP:?}"; WINDOW_MIN=${WINDOW_MIN:-30}; case "$WINDOW_MIN" in ''|*[!0-9]*) WINDOW_MIN=30;; esac
+ident_app
+HOMEV=$HOMEC
+tab=$(crontab -l 2>/dev/null) || { say "crontab: none or unreadable (cannot report scheduled callers: NOT a pass)"; exit 3; }
+host=$(basename "$(dirname "$APP")")
+now=$(date +%s); declare -a WM=() WH=() WD=() WO=() WW=()
+for ((k=0; k<=WINDOW_MIN; k++)); do read -r a b c d e < <(date -d "@$((now + 60*k))" '+%-M %-H %-d %-m %w'); WM[k]=$a; WH[k]=$b; WD[k]=$c; WO[k]=$d; WW[k]=$e; done
+fmatch() {   # $1 field spec, $2 value, $3 min, $4 max -> 0 match, 1 no match, 2 unknown
+  local spec=$1 v=$2 lo=$3 hi=$4 part r s a b; local IFS=,
+  for part in $spec; do
+    case "$part" in
+      '*') return 0;;
+      '*/'[0-9]*) s=${part#*/}; [ "$s" -gt 0 ] && [ $(( (v - lo) % s )) -eq 0 ] && return 0;;
+      [0-9]*-[0-9]*/[0-9]*) r=${part%/*}; s=${part#*/}; a=${r%-*}; b=${r#*-}; [ "$v" -ge "$a" ] && [ "$v" -le "$b" ] && [ "$s" -gt 0 ] && [ $(( (v - a) % s )) -eq 0 ] && return 0;;
+      [0-9]*-[0-9]*) a=${part%-*}; b=${part#*-}; [ "$v" -ge "$a" ] && [ "$v" -le "$b" ] && return 0;;
+      [0-9]*) case "$part" in *[!0-9]*) return 2;; esac; [ "$part" -eq "$v" ] && return 0; { [ "$hi" = 6 ] && [ "$part" = 7 ] && [ "$v" = 0 ]; } && return 0;;
+      *) return 2;;
+    esac
+  done
+  return 1
+}
+fires() {   # $1..$5 schedule fields -> yes|no|unknown over the next WINDOW_MIN minutes (server time)
+  local k r1 r2 r3 r4 r5 any_unknown=0 dm dw
+  for ((k=0; k<=WINDOW_MIN; k++)); do
+    fmatch "$1" "${WM[k]}" 0 59; r1=$?; fmatch "$2" "${WH[k]}" 0 23; r2=$?; fmatch "$4" "${WO[k]}" 1 12; r4=$?
+    fmatch "$3" "${WD[k]}" 1 31; r3=$?; fmatch "$5" "${WW[k]}" 0 6; r5=$?
+    if [ $r1 = 2 ] || [ $r2 = 2 ] || [ $r3 = 2 ] || [ $r4 = 2 ] || [ $r5 = 2 ]; then any_unknown=1; continue; fi
+    [ $r1 = 0 ] && [ $r2 = 0 ] && [ $r4 = 0 ] || continue
+    if [ "$3" != '*' ] && [ "$5" != '*' ]; then { [ $r3 = 0 ] || [ $r5 = 0 ]; } && { echo yes; return; }; else [ $r3 = 0 ] && [ $r5 = 0 ] && { echo yes; return; }; fi
+  done
+  [ $any_unknown = 1 ] && echo unknown || echo no
+}
+pathtoks() { printf '%s\n' "$1" | tr ' \t;|&()<>"'"'"'=' '\n' | grep -E '^(/|~/|\$HOME/|\$\{HOME\}/)' | sed -e "s|^~/|$HOMEV/|" -e "s|^\\\$HOME/|$HOMEV/|" -e "s|^\\\${HOME}/|$HOMEV/|" | grep -E '^/[A-Za-z0-9._/-]+$' || true; }
+n=0; rec=0; unc=0; rel0=0; crontz=no
+echo "$tab" | grep -qE '^[[:space:]]*CRON_TZ=' && crontz=yes
+while IFS= read -r line; do
+  case "$line" in ''|'#'*|[[:space:]]'#'*) continue;; esac
+  case "$line" in [A-Za-z_]*=*) continue;; esac
+  n=$((n+1))
+  if [ "${line:0:1}" = '@' ]; then read -r s1 cmd <<< "$line"; sched="@ @ @ @ @"; sp=special; else read -r s1 s2 s3 s4 s5 cmd <<< "$line"; sched="$s1 $s2 $s3 $s4 $s5"; sp=std; fi
+  src=$cmd; reasons=""; seen=" "; depth=0; files=0; todo=$(pathtoks "$cmd")
+  while [ -n "$todo" ] && [ $depth -lt 3 ]; do
+    next=""
+    while IFS= read -r p; do
+      [ -n "$p" ] || continue; case "$seen" in *" $p "*) continue;; esac; seen="$seen$p "
+      case "$p" in *.php|"$APP"/*) continue;; esac
+      if [ -f "$p" ] && [ ! -L "$p" ]; then
+        if [ ! -r "$p" ] || [ "$(stat -c %s -- "$p")" -gt 65536 ]; then case "$p" in "$HOMEV"/*) reasons="$reasons unreadable-or-large-wrapper";; esac; continue; fi
+        files=$((files+1)); [ $files -le 8 ] || { reasons="$reasons wrapper-limit"; break; }
+        c=$(head -c 65536 -- "$p" | tr '\0' ' '); src="$src
+$c"; next="$next
+$(pathtoks "$c")"
+      elif [ -L "$p" ]; then case "$p" in "$HOMEV"/*) reasons="$reasons symlinked-wrapper";; esac
+      fi
+    done <<< "$todo"
+    todo=$next; depth=$((depth+1))
+  done
+  [ -z "$(printf '%s' "$todo" | tr -d '\n')" ] || reasons="$reasons wrapper-depth-exceeded"
+  printf '%s' "$cmd" | grep -qE '\$[A-Za-z_{(]' && { printf '%s' "$cmd" | sed -e 's/\$HOME//g' -e 's/\${HOME}//g' | grep -qE '\$[A-Za-z_{(]' && reasons="$reasons unresolvable-expansion"; }
+  printf '%s' "$cmd" | grep -qE '(^|[ ;|&])(eval|source|\.)[ ]|(bash|sh|zsh) +-c' && reasons="$reasons inline-shell"
+  related=no; tgt=other
+  if printf '%s' "$src" | grep -qE "$APP|scan\.php|update\.php|api\.php|$host"; then related=yes; fi
+  printf '%s' "$src" | grep -q 'scan\.php' && tgt=scan; { [ $tgt = other ] && printf '%s' "$src" | grep -q 'update\.php'; } && tgt=update; { [ $tgt = other ] && printf '%s' "$src" | grep -q 'api\.php'; } && tgt=api
+  if [ $related = yes ] && [ -z "$(printf '%s' "$reasons" | tr -d ' ')" ]; then
+    rec=$((rec+1))
+    if printf '%s' "$src" | grep -qiE 'curl|wget|https?://'; then typ=http; else typ=cli; fi
+    [ "$files" = 0 ] || typ="$typ(via-wrapper)"
+    auth=n/a; case "$typ" in http*) if printf '%s' "$src" | grep -qE '[?&]t='; then auth="QUERY-STRING-token(incompatible-with-ISO1)"; elif printf '%s' "$src" | grep -qiE 'x-nepse-token'; then auth="header(compatible)"; else auth="none-detected"; fi;; esac
+    bin=""; for tok in $(printf '%s' "$src" | tr ' \t\n;|&()<>"=' '\n\n\n\n\n\n\n\n\n\n\n'); do case "$tok" in */php|*/php[0-9.]*|php|php[0-9.]*) if printf '%s' "$tok" | grep -qE '^(/[A-Za-z0-9._/-]+|php[0-9.]*)$'; then bin=$tok; break; fi;; esac; done
+    ver="not-identified"
+    if [ -n "$bin" ] && [ "${typ%%(*}" = cli ]; then
+      case "$bin" in /*) if [ -x "$bin" ] && [ "$(stat -c %u -- "$bin" 2>/dev/null)" = 0 ]; then ver=$("$bin" -v 2>/dev/null | head -1 | awk '{print $1" "$2}'); [ -n "$ver" ] || ver="not-runnable"; else ver="not-run(not-root-owned-or-not-executable)"; fi;; *) ver="relative-name(not-run)";; esac
+    fi
+    redir=no; case "$cmd" in *'>'*|*'| '*) redir=yes;; esac
+    if [ "$sp" = std ] && [ "$crontz" = no ]; then fw=$(fires "$s1" "$s2" "$s3" "$s4" "$s5"); else fw=unknown; fi
+    echo "RECOGNIZED job $n: target=$tgt caller=$typ auth=$auth php=${bin:-n/a} ($ver) output-redirected=$redir fires-in-next-${WINDOW_MIN}min=$fw"
+  elif [ -n "$(printf '%s' "$reasons" | tr -d ' ')" ]; then
+    unc=$((unc+1)); echo "UNCLASSIFIED job $n: reasons=$(printf '%s' "$reasons" | xargs -n1 | sort -u | tr '\n' ',' | sed 's/,$//') (not analysed further; review by hand)"
+  else rel0=$((rel0+1)); fi
+done <<< "$tab"
+say "entries examined=$n recognized=$rec unclassified=$unc not-related=$rel0 cron-tz-set=$crontz (server clock used for fires-in-window)"
+if [ "$unc" = 0 ]; then say "CRON_REPORT_COMPLETE"; else say "CRON_REPORT_INCOMPLETE: $unc entr(y/ies) could not be classified; this is NOT a pass"; fi
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/cron_classify.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/deploy.sh | size=7213 | sha256=dfed06331ad52b40feabd26b391411d6d7f21825134edd04f243b9fbc52bb08d | mode=0644 =====
+# Authorization 3. The ten files are swapped INSIDE the closed (renamed-away) application folder, verified there, and become visible in ONE atomic rename.
+# Requests, cron and CLI callers therefore see either the complete old release or the complete new one (or a 404/"cannot open file" while closed), never a mixture.
+# Needs: APP BK SEAL_SHA ISO_SHA REL CHG LINT PHP DRAIN_SECONDS [MAX_CLOSED_SECONDS].   There is no market-hours override.   Pass line: DEPLOY_VERIFIED
+set -euo pipefail; umask 077
+: "${APP:?}" "${BK:?}" "${SEAL_SHA:?}" "${ISO_SHA:?}" "${REL:?}" "${CHG:?}" "${LINT:?}" "${PHP:?}" "${DRAIN_SECONDS:?}"; MAX_CLOSED_SECONDS=${MAX_CLOSED_SECONDS:-600}
+case "$DRAIN_SECONDS$MAX_CLOSED_SECONDS" in ''|*[!0-9]*) die "DRAIN_SECONDS / MAX_CLOSED_SECONDS must be whole numbers";; esac
+[ "$DRAIN_SECONDS" -ge "$MIN_DRAIN_SECONDS" ] || die "DRAIN_SECONDS is below the pinned minimum ($MIN_DRAIN_SECONDS)"
+ident_app; ident_bkroot exist; ident_bk exist; bind_check; seal_check
+php_ok || die "PHP binary is not an absolute, root-owned, executable PHP ${PHP_EXPECT:-8.2}"
+[ -f "$BK/STAGED" ] && [ ! -e "$BK/DEPLOYED" ] && [ ! -e "$BK/closed" ] || die "state: needs a staged backup, not yet deployed, with no closed tree"
+R="$BK/stage/$REL"; OLD_TEN=$(cat "$BK/old-ten.sha256"); NEW_TEN=$(cat "$BK/new-ten.sha256"); UNCH_TEN=$(cat "$BK/unchanged-ten.sha256")
+[ "$(hash_of "$BK/release.tgz")" = "$ISO_SHA" ] || die "release.tgz changed since staging"
+( cd "$R" && sha256sum -c --quiet SHA256SUMS >/dev/null 2>&1 && printf '%s\n' "$NEW_TEN" | sha256sum -c --quiet - >/dev/null 2>&1 ) || die "the staged release is no longer intact"
+time_gate $((MAX_CLOSED_SECONDS + DRAIN_SECONDS + 120))
+lock_acquire "$BKROOT/.deploy.lock"
+CL=$BK/closed; LOG=$BK/deploy.log; JOURNAL=$BK/journal; CLOSED_NOW=0; PHASE=pre
+on_exit() {
+  local rc=$?; trap - EXIT INT TERM
+  if [ "$CLOSED_NOW" = 1 ] && [ "$PHASE" = pre ]; then
+    find "$CL" -maxdepth 1 -name '*.deploytmp.*' -type f -delete 2>/dev/null || true       # only our own not-yet-used temp copies
+    if gate_open "$CL"; then CLOSED_NOW=0; say "site reopened: nothing had been replaced"; else say "SITE REMAINS CLOSED (nothing replaced). Recover with reopen.sh."; fi
+  fi
+  if [ "$CLOSED_NOW" = 1 ]; then
+    say "SITE REMAINS CLOSED at the backup's closed tree. Release state of the ten files: $(release_state "$CL" 2>/dev/null || echo unknown)  (O=baseline N=ISO1 ?=other)"
+    say "NEXT (each needs its own authorization): rollback.sh restores the ten files and reopens; reopen.sh reopens only a uniform, verified state. The site is NOT served in a mixed state."
+  else lock_release; fi
+  [ "$rc" = 0 ] || say "DEPLOY_NOT_COMPLETE"
+  exit "$rc"
+}
+trap on_exit EXIT; trap 'exit 130' INT TERM
+( cd "$APP" && sha256sum -c --quiet "$BK/baseline-all.sha256" >/dev/null 2>&1 ) || die "production no longer equals the authenticated baseline (checked while open; nothing changed)"
+say "closing the site now (atomic rename) at $(date -u +%H:%M:%SZ)"
+gate_close "$CL"; CLOSED_NOW=1; T0=$SECONDS
+drain "$CL" || die "in-flight processes did not drain; nothing replaced"
+S=$(release_state "$CL"); [ "$S" = OOOOOOOOOO ] || die "the ten files are not all the baseline version before the swap (state $S)"
+( cd "$CL" && printf '%s\n' "$UNCH_TEN" | sha256sum -c --quiet - >/dev/null 2>&1 ) || die "an unchanged file differs from the baseline"
+manifest "$CL" > "$BK/tree-predeploy.tsv"; modes "$CL" > "$BK/modes-predeploy.tsv"
+code "$BK/tree-before.tsv" > "$BK/c-before.tsv"; code "$BK/tree-predeploy.tsv" > "$BK/c-pre.tsv"
+d=$( { chgd "$BK/c-before.tsv" "$BK/c-pre.tsv"; miss "$BK/c-before.tsv" "$BK/c-pre.tsv"; newf "$BK/c-before.tsv" "$BK/c-pre.tsv"; } | LC_ALL=C sort -u )
+{ [ -z "$d" ] || [ "$d" = "./config.php" ]; } || { say "code/config state changed since the backup (only config.php may differ):"; say "$d"; die "unexpected change since the backup"; }
+[ -z "$(miss "$BK/tree-before.tsv" "$BK/tree-predeploy.tsv")" ] || die "files vanished since the backup"
+for f in ./config.php ./.user.ini; do [ "$(grep -F "$f$TAB" "$BK/modes-before.tsv" | head -1)" = "$(grep -F "$f$TAB" "$BK/modes-predeploy.tsv" | head -1)" ] || die "$f permissions/owner changed since the backup"; done
+for f in $CHG; do t="$CL/$f.deploytmp.$$"; cp -- "$R/$f" "$t"; chmod --reference="$CL/$f" -- "$t"
+  [ "$(hash_of "$t")" = "$(printf '%s\n' "$NEW_TEN" | awk -v n="$f" '$2==n{print $1}')" ] || die "temp copy mismatch: $f (nothing replaced yet)"; done
+PHASE=swap; jlog "SWAPPING"
+for f in $CHG; do mv -T -- "$CL/$f.deploytmp.$$" "$CL/$f"; done
+sync; jlog "SWAPPED"; say "APPLIED: 10 files replaced inside the closed tree (not visible to anyone yet)"
+# ---- explicit verification, still closed ----
+ok=1
+[ "$(release_state "$CL")" = NNNNNNNNNN ] || { say "FAIL: a replaced file does not match ISO1"; ok=0; }
+( cd "$CL" && printf '%s\n' "$UNCH_TEN" | sha256sum -c --quiet - >/dev/null 2>&1 ) || { say "FAIL: an unchanged file does not match the baseline"; ok=0; }
+for f in $LINT; do "$PHP" -l "$CL/$f" >/dev/null 2>&1 || { say "FAIL: lint $f"; ok=0; }; done
+manifest "$CL" > "$BK/tree-postdeploy.tsv"; modes "$CL" > "$BK/modes-postdeploy.tsv"; code "$BK/tree-postdeploy.tsv" > "$BK/c-post.tsv"
+printf './%s\n' $CHG | LC_ALL=C sort > "$BK/expected-changed.txt"
+chgd "$BK/c-pre.tsv" "$BK/c-post.tsv" | LC_ALL=C sort | cmp -s - "$BK/expected-changed.txt" || { say "FAIL: the set of changed code files is not exactly the ten"; ok=0; }
+[ -z "$(miss "$BK/tree-predeploy.tsv" "$BK/tree-postdeploy.tsv")" ] || { say "FAIL: files missing after deploy"; ok=0; }
+[ -z "$(newf "$BK/c-pre.tsv" "$BK/c-post.tsv")" ] || { say "FAIL: new code files appeared"; ok=0; }
+for f in ./config.php ./.user.ini; do [ "$(grep -F "$f$TAB" "$BK/tree-predeploy.tsv")" = "$(grep -F "$f$TAB" "$BK/tree-postdeploy.tsv")" ] || { say "FAIL: $f content changed"; ok=0; }; done
+cmp -s "$BK/modes-predeploy.tsv" "$BK/modes-postdeploy.tsv" || { say "FAIL: permissions/owners/types changed"; ok=0; }
+[ -z "$(find "$CL" -name '*.deploytmp.*' -print -quit)" ] || { say "FAIL: leftover temp files"; ok=0; }
+data "$BK/tree-predeploy.tsv" > "$BK/d-pre.tsv"; data "$BK/tree-postdeploy.tsv" > "$BK/d-post.tsv"
+cmp -s "$BK/d-pre.tsv" "$BK/d-post.tsv" || { say "FAIL: runtime data differs before/after the swap (nothing may write while closed)"; ok=0; }
+[ "$(stat -c %d:%i -- "$CL")" = "$APP_DEVINO" ] || { say "FAIL: closed tree identity"; ok=0; }
+[ "$ok" = 1 ] || die "DEPLOY_VERIFICATION_FAILED: the ISO1 files are NOT being served"
+jlog "VERIFIED_CLOSED"
+gate_open "$CL" || die "verification passed but the site could not be reopened"; CLOSED_NOW=0
+[ "$(release_state "$APP")" = NNNNNNNNNN ] || die "after reopening, the served tree is not the ISO1 release"
+CLOSED_SECONDS=$((SECONDS - T0)); printf 'seal=%s state=NNNNNNNNNN closed_seconds=%s\n' "$SEAL_SHA" "$CLOSED_SECONDS" > "$BK/DEPLOYED"
+[ "$CLOSED_SECONDS" -le "$MAX_CLOSED_SECONDS" ] || say "WARNING: closed ${CLOSED_SECONDS}s, longer than the ${MAX_CLOSED_SECONDS}s authorized budget"
+say "site reopened after ${CLOSED_SECONDS}s. LIMIT: PHP OPcache may serve old bytecode until its revalidation interval passes (see php_facts.sh output); it cannot be observed from here."
+say "DEPLOY_VERIFIED"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/deploy.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/errlog.sh | size=2736 | sha256=64464e73c899aa0e33719efe00bb17899ece5375996b8db384745da8b42b6c6d | mode=0644 =====
+# READ-ONLY. MODE=mark prints ELOG_STATE=<dev:inode:size:headlen:headsha:taillen:tailsha>. MODE=since needs ELOG_STATE from the mark and prints COUNTS only (never log text).
+# Continuity is PROVEN only if the file identity is unchanged AND the first/last 4 KiB fingerprints still match AND the file only grew. Otherwise the verdict is UNVERIFIED (not a pass).
+# LIMITS: a log rotated away (error_log.1, .gz) is not read; an in-place rewrite that preserves the fingerprinted bytes cannot be detected. Needs: APP ELOG MODE [ELOG_STATE]
+set -euo pipefail; SAY_FD=1
+: "${APP:?}" "${ELOG:?}" "${MODE:?}"
+ident_app; ok_path "$ELOG" || die "ELOG has an unsafe form"
+[ -f "$ELOG" ] && [ ! -L "$ELOG" ] && [ -r "$ELOG" ] || { say "ERRLOG_VERDICT=UNAVAILABLE (log missing, a symlink or unreadable: not a pass)"; exit 3; }
+[ "$(readlink -e -- "$ELOG")" = "$ELOG" ] && case "$ELOG" in "$HOMEC"/*) ;; *) false;; esac || die "ELOG is not canonical or lies outside the account home"
+[ "$(stat -c %u -- "$ELOG")" = "$UIDN" ] || die "ELOG not owned by this account"
+fp() { local from=$1 len=$2; if [ "$len" = 0 ]; then printf 'e'; else tail -c +"$((from+1))" -- "$ELOG" 2>/dev/null | head -c "$len" | sha256sum | cut -c1-64; fi; }
+read -r dev ino size < <(stat -c '%d %i %s' -- "$ELOG")
+if [ "$MODE" = mark ]; then
+  hl=$(( size < 4096 ? size : 4096 )); tl=$hl
+  say "ELOG_STATE=$dev:$ino:$size:$hl:$(fp 0 "$hl"):$tl:$(fp $((size - tl)) "$tl")"; exit 0
+fi
+[ "$MODE" = since ] && [ -n "${ELOG_STATE:-}" ] || die "MODE=since needs ELOG_STATE"
+IFS=: read -r odev oino osize ohl ohs otl ots <<< "$ELOG_STATE"
+case "$odev$oino$osize$ohl$otl" in ''|*[!0-9]*) die "ELOG_STATE is malformed";; esac
+why=""
+if [ "$dev" != "$odev" ] || [ "$ino" != "$oino" ]; then why="the file was replaced or rotated (identity changed)"
+elif [ "$size" -lt "$osize" ]; then why="the file was truncated"
+elif [ "$(fp 0 "$ohl")" != "$ohs" ]; then why="the beginning of the file changed"
+elif [ "$(fp $((osize - otl)) "$otl")" != "$ots" ]; then why="the bytes just before the mark changed"
+fi
+if [ -z "$why" ]; then start=$((osize + 1)); cont=intact; else start=1; cont=BROKEN; say "continuity BROKEN: $why. Counting the WHOLE current file; events in a rotated-away file are not included."; fi
+fatal=$(tail -c +"$start" -- "$ELOG" | grep -cE 'PHP (Fatal|Parse)' || true); other=$(tail -c +"$start" -- "$ELOG" | grep -cE 'PHP (Warning|Notice|Deprecated)' || true)
+say "continuity=$cont since_mark: fatal/parse=$fatal warning/notice/deprecated=$other"
+if [ "$cont" != intact ]; then say "ERRLOG_VERDICT=UNVERIFIED (check any rotated log manually)"; exit 4; fi
+if [ "$fatal" != 0 ]; then say "ERRLOG_VERDICT=NEW_FATAL_ERRORS"; exit 5; fi
+say "ERRLOG_VERDICT=CLEAN_OF_FATALS_SINCE_MARK"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/errlog.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/export_daily.sh | size=693 | sha256=8bf6725ba9770b890483bf2f7d7cb185311aa53dae81492b8a22df3a79db3576 | mode=0644 =====
+# READ-ONLY on production. Streams a tar of data/daily to STDOUT (all messages go to stderr). Refuses links/special files. Pipe it into a local tar; see readiness.sh. Needs: APP
+set -euo pipefail; SAY_FD=2
+: "${APP:?}"
+ident_app
+D=$APP/data/daily
+[ -d "$D" ] && [ ! -L "$D" ] && [ -r "$D" ] || die "data/daily is missing, a symlink or unreadable"
+[ -z "$(find "$D" ! -type f ! -type d -print -quit)" ] || die "data/daily holds a symlink or special file: not exporting"
+n=$(find "$D" -type f | wc -l); [ "$n" -ge 1 ] || die "data/daily holds zero files: nothing to check (hard failure)"
+say "exporting $n file(s) from data/daily (read-only)"
+exec tar -C "$APP/data" --numeric-owner -cf - daily
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/export_daily.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/inspect_config.sh | size=844 | sha256=e9d9d4babb9b324f97db57d4fdeb88435ebc6c60ed1399528f80dbdadad03368 | mode=0644 =====
+# READ-ONLY. Static inspection of config.php: the file is NEVER executed (cfg_facts.php lexes it as text). Needs: APP PHP CFGPHP (verified source of cfg_facts.php).
+set -euo pipefail; umask 077
+: "${APP:?}" "${PHP:?}" "${CFGPHP:?}"
+ident_app; php_ok || die "PHP binary check failed"
+c=$APP/config.php
+[ -f "$c" ] && [ ! -L "$c" ] && [ "$(stat -c %u -- "$c")" = "$UIDN" ] || die "config.php missing, a symlink, or not owned by this account"
+if "$PHP" -l "$c" >/dev/null 2>&1; then say "syntax (php -l: compile only, output suppressed): ok"; else say "syntax (php -l): ERROR (details suppressed: they can quote config text)"; fi
+rc=0; "$PHP" -d display_errors=0 -d log_errors=0 -d error_reporting=0 -r "${CFGPHP#<?php}" -- "$c" 2>/dev/null || rc=$?
+[ "$rc" = 0 ] || say "inspection status $rc (2=unreadable/unexpected file, 3=extension missing)"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/inspect_config.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/local_prep.sh | size=3549 | sha256=764088df81304dc7b1e7695d7a72528448d011a606e7790a72acd5c82aa64d02 | mode=0644 =====
+# LOCAL ONLY (owner machine). Authenticates both archives by full SHA-256 (pinned in approved.env) BEFORE extraction, extracts each into its own clean private directory, builds the lists.
+# Usage: DL=<folder with the two archives> bash local_prep.sh      -> writes ./prep.env (source it afterwards)
+set -euo pipefail
+: "${DL:?set DL to the folder that holds the two archives}"
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+declare -A P=()
+while IFS= read -r l; do [[ $l =~ ^([A-Z_]+)=([A-Za-z0-9._/-]+)$ ]] || { echo "malformed approved.env"; exit 1; }; P[${BASH_REMATCH[1]}]=${BASH_REMATCH[2]}; done < "$HERE/approved.env"
+BASE_TGZ="$DL/${P[BASE_TGZ_NAME]}"; ISO_TGZ="$DL/${P[ISO_TGZ_NAME]}"; BASE_REL=${P[BASE_REL]}; REL=${P[ISO_REL]}; ISO_SHA=${P[ISO_SHA]}
+printf '%s  %s\n' "${P[BASE_SHA]}" "$BASE_TGZ" | sha256sum -c -      # authenticate first
+printf '%s  %s\n' "$ISO_SHA"       "$ISO_TGZ"  | sha256sum -c -
+W=$(mktemp -d "${TMPDIR:-/tmp}/nepse-rc3.XXXXXXXX"); chmod 700 "$W"; [ -z "$(ls -A "$W")" ] || { echo "work dir not empty"; exit 1; }
+extract() {   # $1 archive  $2 label  $3 expected single top-level folder
+  mkdir "$W/$2"; tar -tzf "$1" > "$W/$2.names"
+  if grep -qE '(^/|(^|/)\.\.(/|$))' "$W/$2.names"; then echo "$2: unsafe entry names"; exit 1; fi
+  [ -z "$(tar -tvzf "$1" | grep -v '^[-d]' || true)" ] || { echo "$2: links or special files"; exit 1; }
+  [ "$(cut -d/ -f1 "$W/$2.names" | LC_ALL=C sort -u)" = "$3" ] || { echo "$2: unexpected top-level folder"; exit 1; }
+  tar -xzf "$1" -C "$W/$2" --no-same-owner
+  ( cd "$W/$2/$3" && sha256sum -c --quiet SHA256SUMS \
+    && find . -type f | sed 's|^\./||' | LC_ALL=C sort > "$W/$2.found" \
+    && { awk '{print $2}' SHA256SUMS; echo SHA256SUMS; } | LC_ALL=C sort > "$W/$2.listed" && cmp "$W/$2.found" "$W/$2.listed" )   # exactly the listed files
+}
+extract "$BASE_TGZ" base "$BASE_REL"; extract "$ISO_TGZ" iso "$REL"
+BASE="$W/base/$BASE_REL"; ISO="$W/iso/$REL"
+CHG="api.php desk.html engine.php engine_pos.php index.php lib.php notify.php scan.php update.php users.php"
+UNCH=".htaccess apple-touch-icon.png dq.php favicon-32.png icon-192.png icon-512.png icon-maskable-512.png manifest.json offline.html sw.js"
+pick() { local s=$1 n l; shift; for n in "$@"; do l=$(awk -v n="$n" '$2==n' "$s"); [ "$(printf '%s\n' "$l" | grep -c .)" = 1 ] || { echo "pick: $n not exactly once in $s" >&2; return 1; }; printf '%s\n' "$l"; done; }
+pick "$BASE/SHA256SUMS" $CHG  > "$W/old-ten.sha256";      pick "$ISO/SHA256SUMS" $CHG  > "$W/new-ten.sha256"
+pick "$BASE/SHA256SUMS" $UNCH > "$W/unchanged-ten.sha256"; pick "$ISO/SHA256SUMS" $UNCH > "$W/iso-unchanged-ten.sha256"
+cmp "$W/unchanged-ten.sha256" "$W/iso-unchanged-ten.sha256"        # the ten "unchanged" files really are identical in baseline and ISO1
+cp "$BASE/SHA256SUMS" "$W/baseline-all.sha256"; [ "$(wc -l < "$W/baseline-all.sha256")" = 20 ]
+[ "$(awk 'NR==FNR{o[$2]=$1;next} o[$2]==$1{bad++} END{print bad+0}' "$W/old-ten.sha256" "$W/new-ten.sha256")" = 0 ] || { echo "a 'replaced' file has the same hash as before"; exit 1; }
+LINT="api.php dq.php engine.php engine_pos.php index.php lib.php notify.php scan.php update.php users.php"
+{ printf 'W=%q\nREL=%q\nISO_SHA=%q\nCHG=%q\nLINT=%q\n' "$W" "$REL" "$ISO_SHA" "$CHG" "$LINT"
+  printf 'OLD_TEN=%q\nNEW_TEN=%q\nUNCH_TEN=%q\nBASE_ALL=%q\n' "$(cat "$W/old-ten.sha256")" "$(cat "$W/new-ten.sha256")" "$(cat "$W/unchanged-ten.sha256")" "$(cat "$W/baseline-all.sha256")"; } > ./prep.env
+echo "PREP_OK: archives authenticated, extracted into $W, lists built; now:  . ./prep.env"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/local_prep.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/php_facts.sh | size=1435 | sha256=388ed4814a91657571faf7e5f2a9bd4ad1a7b1c0a8b11b13defb4e019e72c164 | mode=0644 =====
+# READ-ONLY. PHP binary identity, the CLI's effective ini facts (error_log, OPcache, max_execution_time) and candidate log files. The WEB handler may use different values:
+# compare with cPanel MultiPHP INI Editor. Prints a whitelist of directives only. Needs: APP PHP
+set -euo pipefail; umask 077
+: "${APP:?}" "${PHP:?}"
+ident_app; php_ok || die "PHP binary is not an absolute, root-owned, executable PHP ${PHP_EXPECT:-8.2}"
+say "$("$PHP" -v | head -1)"
+"$PHP" -i 2>/dev/null | grep -E '^(Loaded Configuration File|Scan this dir for additional \.ini files|error_log|log_errors|display_errors|max_execution_time|opcache\.(enable|enable_cli|validate_timestamps|revalidate_freq)) =>' | while IFS= read -r l; do say "cli: $l"; done || true
+for f in "$APP/.user.ini" "$APP/php.ini"; do [ -f "$f" ] && [ ! -L "$f" ] && grep -nE '^[[:space:]]*(error_log|log_errors|display_errors|max_execution_time|opcache\.[a-z_]+)[[:space:]]*=' "$f" | sed "s|^|override in $(basename "$f"): |" | while IFS= read -r l; do say "$l"; done; done || true
+say "candidate log files (newest first):"
+find "$APP" "$APPD" -maxdepth 2 -type f \( -name error_log -o -name php_errorlog -o -name '*.log' \) -printf '%TY-%Tm-%Td %TH:%TM %s %p\n' 2>/dev/null | LC_ALL=C sort -r | head -10 | while IFS= read -r l; do say "  $l"; done || true
+say "PHP_FACTS_DONE (choose ELOG from this evidence; if it is silent or conflicting, the error check is UNAVAILABLE, not a pass)"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/php_facts.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/preflight.sh | size=1308 | sha256=4187b6566b0a16dda8229669d643883065454f288d4abd4771208c69d6a363fb | mode=0644 =====
+# READ-ONLY on production. Identity + layout + baseline equality + strict tree scan. Needs: APP BASE_ALL.   Pass line: PREFLIGHT_OK
+set -euo pipefail; umask 077
+: "${APP:?}" "${BASE_ALL:?}"
+ident_app; ident_bkroot peek
+for f in config.php .user.ini .htaccess; do [ -f "$APP/$f" ] && [ ! -L "$APP/$f" ] || die "missing or symlinked $f"; done
+say "account=$ACCT approved application path confirmed canonical; filesystem for rename gate OK; parent of APP writable"
+[ -f "$APP/data/.htaccess" ] && say "data/.htaccess present" || say "NOTE: data/.htaccess absent (the first request would write it)"
+n=$(find "$APP" -type f | wc -l); k=$(du -sk -- "$APP" | cut -f1); say "files=$n size_kib=$k"
+if [ -d "$BKROOT" ]; then avail=$(df -Pk -- "$BKROOT" | awk 'NR==2{print $4}'); [ "$avail" -gt $((k * 3 + 10240)) ] || die "free space under the backup root ($avail KiB) is below 3x the application size plus 10 MiB"; say "free_kib=$avail (>= 3x size)"; fi
+( cd "$APP" && printf '%s\n' "$BASE_ALL" | sha256sum -c --quiet - >/dev/null 2>&1 ) || die "production does NOT equal the authenticated baseline (20 files)"
+say "PROD_EQUALS_BASELINE"
+manifest "$APP" > /dev/null || die "strict tree scan failed"
+say "TREE_STRICT_OK (no symlinks, special files, hardlinks or unusual names; every file readable)"
+say "PREFLIGHT_OK"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/preflight.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/readiness.sh | size=4075 | sha256=a51b7273feac5ccbf1e703f76831682bdea7b6b862e6107b6531b4a5c11db9a0 | mode=0644 =====
+# LOCAL ONLY. Checks a COPY of production data/daily with the authenticated ISO1 code. It never touches production and never repairs or modifies any data.
+# Needs: W REL DAILY_TAR (from export_daily.sh) and ONE coverage basis: EXPECT_MIN_SYMBOLS=<n> and/or EXPECTED_SYMBOLS_FILE=<one symbol per line>. Optional PHP_LOCAL.
+# HARD FAILURES: tar with anything but plain daily/*.json files, zero files, fewer than the expected symbols, missing expected symbols, a rejected file, or checked != present.
+set -euo pipefail
+: "${W:?}" "${REL:?}" "${DAILY_TAR:?}"; PHPL=${PHP_LOCAL:-php}
+fail() { echo "READINESS_FAIL: $*"; exit 1; }
+[ -n "${EXPECT_MIN_SYMBOLS:-}" ] || [ -n "${EXPECTED_SYMBOLS_FILE:-}" ] || fail "no coverage basis: set EXPECT_MIN_SYMBOLS and/or EXPECTED_SYMBOLS_FILE"
+[ -z "${EXPECT_MIN_SYMBOLS:-}" ] || case "$EXPECT_MIN_SYMBOLS" in ''|*[!0-9]*|0) fail "EXPECT_MIN_SYMBOLS must be a positive whole number";; esac
+case "$W" in /*) ;; *) fail "W must be absolute";; esac
+[ -d "$W/iso/$REL" ] && [ ! -L "$W/iso/$REL" ] || fail "authenticated ISO1 tree not found under W"
+[ -f "$DAILY_TAR" ] && [ ! -L "$DAILY_TAR" ] || fail "DAILY_TAR missing or a symlink"
+C="$W/chk"; [ ! -e "$C" ] || fail "$C already exists: remove it deliberately and rerun"
+mkdir -m 700 "$C" "$C/data" "$C/site"
+tar -tvf "$DAILY_TAR" > "$C/list.txt" 2>/dev/null || fail "unreadable tar"
+[ -n "$(awk '{print}' "$C/list.txt")" ] || fail "empty tar"
+if grep -qv '^[-d]' "$C/list.txt"; then fail "tar holds links or special files"; fi
+tar -tf "$DAILY_TAR" > "$C/names.txt"
+if grep -vqE '^daily/?$|^daily/[A-Z0-9]{2,12}\.json$' "$C/names.txt"; then fail "tar holds a malformed or unexpected path (only daily/ and daily/<SYMBOL>.json with SYMBOL matching [A-Z0-9]{2,12}, the application's own rule, are accepted)"; fi
+tar -xf "$DAILY_TAR" -C "$C/data" --no-same-owner
+D="$C/data/daily"; [ -d "$D" ] && [ ! -L "$D" ] && [ -r "$D" ] || fail "daily directory missing or unreadable after extraction"
+[ -z "$(find "$D" ! -type f ! -type d -print -quit)" ] && [ -z "$(find "$D" -mindepth 1 -type d -print -quit)" ] || fail "unexpected entry type after extraction"
+N=$(find "$D" -type f | wc -l); [ "$N" -ge 1 ] || fail "zero files to check"
+for f in "$D"/*.json; do [ -r "$f" ] || fail "unreadable file in daily/"; done
+if [ -n "${EXPECT_MIN_SYMBOLS:-}" ] && [ "$N" -lt "$EXPECT_MIN_SYMBOLS" ]; then fail "only $N symbol files, expected at least $EXPECT_MIN_SYMBOLS"; fi
+if [ -n "${EXPECTED_SYMBOLS_FILE:-}" ]; then
+  [ -f "$EXPECTED_SYMBOLS_FILE" ] || fail "EXPECTED_SYMBOLS_FILE not found"
+  grep -vqE '^[A-Z0-9]{2,12}$' "$EXPECTED_SYMBOLS_FILE" && fail "EXPECTED_SYMBOLS_FILE has a malformed line"
+  miss=0; while IFS= read -r s; do [ -f "$D/$s.json" ] || { miss=$((miss+1)); [ "$miss" -gt 20 ] || echo "MISSING SYMBOL FILE: $s"; }; done < "$EXPECTED_SYMBOLS_FILE"
+  [ "$miss" = 0 ] || fail "$miss expected symbol file(s) missing"
+fi
+for f in lib engine engine_pos users notify dq; do cp -- "$W/iso/$REL/$f.php" "$C/site/$f.php"; done
+cat > "$C/site/config.php" <<'PHPEOF'
+<?php
+define('NEPSE_DATA', getenv('ND_CHK_DATA')); define('NEPSE_SECRET', 'x'); define('NEPSE_TOKEN', 'y'); define('NEPSE_SETUP', 'z'); define('ND_PUSH_DISABLE', true); define('ND_MAIL_DISABLE', true);
+PHPEOF
+cat > "$C/chk.php" <<'PHPEOF'
+<?php
+require $argv[1] . '/lib.php'; $bad = 0; $n = 0; $present = (int)$argv[2];
+$files = scandir(NEPSE_DATA . '/daily'); foreach ($files as $fn) { if (substr($fn, -5) !== '.json') continue; $sym = substr($fn, 0, -5); $s = nd_daily_state($sym, true); $n++;
+  if (($s['state'] ?? '') !== 'ok') { $bad++; echo "REJECTED $sym: " . ($s['state'] ?? '?') . ' (' . ($s['why'] ?? '') . ")\n"; } }
+echo "checked $n of $present symbol files, rejected $bad\n";
+if ($n === 0 || $n !== $present) { echo "READINESS_FAIL: checked count is zero or differs from the files present\n"; exit(1); }
+exit($bad ? 1 : 0);
+PHPEOF
+ND_CHK_DATA="$C/data" "$PHPL" -d display_errors=1 "$C/chk.php" "$C/site" "$N" || fail "see lines above"
+echo "READINESS_OK ($N symbol files checked, 0 rejected, coverage basis satisfied)"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/readiness.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/reopen.sh | size=3520 | sha256=e1078d3ff78d9ab7fb578e510eade6fe13db47b2b58e223e05461a8bfeb18d99 | mode=0644 =====
+# RECOVERY (needs authorization): reopens a site left CLOSED by an interrupted/failed backup, deploy or rollback - but ONLY if the closed tree is in a uniform, verified state
+# (all ten files baseline, or all ten ISO1 with lint ok; everything else equals the baseline). A mixed or unknown state is refused: use rollback.sh.
+# Needs: APP BK CHG LINT PHP BASE_ALL OLD_TEN NEW_TEN UNCH_TEN [SEAL_SHA for a published backup] [TAKEOVER_STALE=<stamp>]     Pass line: REOPEN_VERIFIED
+set -euo pipefail; umask 077
+: "${APP:?}" "${BK:?}" "${CHG:?}" "${LINT:?}" "${PHP:?}" "${BASE_ALL:?}" "${OLD_TEN:?}" "${NEW_TEN:?}" "${UNCH_TEN:?}"
+ident_app closed-nocheck; ident_bkroot exist
+case "$BK" in "$BKROOT"/rc3-iso1-[0-9][0-9][0-9][0-9][0-9][0-9][0-9][0-9]-[0-9][0-9][0-9][0-9][0-9][0-9]) STAMP=${BK##*/rc3-iso1-};; *) die "BK has the wrong form";; esac
+if [ -d "$BK" ] && [ ! -L "$BK" ]; then
+  BKX=$BK; : "${SEAL_SHA:?a published backup needs SEAL_SHA}"; ident_bk exist; APP_DEVINO=$(bind_get APP_DEVINO); bind_check; seal_check
+elif [ -d "$BK.incomplete" ] && [ ! -L "$BK.incomplete" ]; then
+  BKX=$BK.incomplete; [ "$(stat -c %u -- "$BKX")" = "$UIDN" ] || die "incomplete backup folder not owned by this account"
+  APP_DEVINO=$(sed -n 's/.*devino=\([0-9]*:[0-9]*\).*/\1/p' "$BKX/journal" | tail -1); [ -n "$APP_DEVINO" ] || die "no recorded directory identity in the journal"
+else die "neither $BK nor $BK.incomplete exists"; fi
+CL=$BKX/closed
+if [ -e "$APP" ] || [ -L "$APP" ]; then
+  if [ ! -d "$CL" ] && [ "$(stat -c %d:%i -- "$APP" 2>/dev/null || true)" = "$APP_DEVINO" ]; then say "the application path is the original directory and no closed tree exists: the site is already open; nothing to do"; exit 0; fi
+  die "STRAY: a different directory/file exists at the application path while the real tree is closed at $CL. It may hold writes made during the closure. NOT reopening; inspect it and decide (nothing was deleted)."
+fi
+[ -d "$CL" ] && [ ! -L "$CL" ] || die "there is no closed tree to reopen"
+[ "$(stat -c %d:%i -- "$CL")" = "$APP_DEVINO" ] || die "the closed tree is not the directory that was closed (device:inode differs)"
+REOPENED=0
+lock_acquire "$BKROOT/.deploy.lock"; trap 'if [ "$REOPENED" = 1 ]; then lock_release; else say "lock kept: the site is still closed"; fi' EXIT   # a refused reopen must not remove the stale-lock guard
+LOG=$BKX/reopen.log; JOURNAL=$BKX/journal
+manifest "$CL" > /dev/null || die "strict tree scan of the closed tree failed"
+S=$(release_state "$CL"); say "release state of the ten files: $S (O=baseline N=ISO1 ?=other)"
+case "$S" in OOOOOOOOOO|NNNNNNNNNN) ;; *) die "state is mixed or unknown: NOT reopening. Use rollback.sh (published backup) to restore the baseline.";; esac
+( cd "$CL" && printf '%s\n' "$UNCH_TEN" | sha256sum -c --quiet - >/dev/null 2>&1 ) || die "an unchanged file differs from the baseline: NOT reopening"
+[ -z "$(find "$CL" \( -name '*.deploytmp.*' -o -name '*.rbtmp.*' \) -print -quit)" ] || die "leftover temp files from an interrupted run: NOT reopening (rollback.sh removes them)"
+if [ "$S" = NNNNNNNNNN ]; then php_ok || die "PHP binary check failed"; for f in $LINT; do "$PHP" -l "$CL/$f" >/dev/null 2>&1 || die "lint failed for $f: NOT reopening"; done; fi
+gate_open "$CL" || die "could not reopen"; REOPENED=1
+[ "$(release_state "$APP")" = "$S" ] || die "state changed while reopening"
+[ "$S" != NNNNNNNNNN ] || { [ "$BKX" = "$BK" ] && printf 'seal=%s state=%s via=reopen\n' "$SEAL_SHA" "$S" > "$BK/DEPLOYED" || true; }
+say "REOPEN_VERIFIED state=$S"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/reopen.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/rollback.sh | size=5964 | sha256=01897eb2f308a7050d098e3d4051dca9d5d8d49001493bd7a470f62eaaf6f895 | mode=0644 =====
+# Separately authorized. Restores ONLY the ten files from the sealed app-before copy, inside the closed tree, and reopens atomically. Never touches data/, config.php or .user.ini.
+# Verifies the CURRENT release state first (each of the ten must be exactly baseline or exactly ISO1; anything else is refused). Not time-gated (recovery action) and has no override variable.
+# Works from an open site OR from a site left closed by an interrupted run. Needs: APP BK SEAL_SHA CHG DRAIN_SECONDS [MAX_CLOSED_SECONDS] [TAKEOVER_STALE=<stamp>]   Pass line: ROLLBACK_VERIFIED
+set -euo pipefail; umask 077
+: "${APP:?}" "${BK:?}" "${SEAL_SHA:?}" "${CHG:?}" "${DRAIN_SECONDS:?}"; MAX_CLOSED_SECONDS=${MAX_CLOSED_SECONDS:-600}
+case "$DRAIN_SECONDS$MAX_CLOSED_SECONDS" in ''|*[!0-9]*) die "DRAIN_SECONDS / MAX_CLOSED_SECONDS must be whole numbers";; esac
+[ "$DRAIN_SECONDS" -ge "$MIN_DRAIN_SECONDS" ] || die "DRAIN_SECONDS is below the pinned minimum ($MIN_DRAIN_SECONDS)"
+CL=$BK/closed
+if [ -e "$APP" ] || [ -L "$APP" ]; then WAS_OPEN=1; ident_app; else WAS_OPEN=0; ident_app closed; fi
+ident_bkroot exist; ident_bk exist
+[ "$WAS_OPEN" = 1 ] || { [ -d "$CL" ] && [ ! -L "$CL" ] || die "the site is closed but there is no closed tree in this backup"; APP_DEVINO=$(bind_get APP_DEVINO); }
+bind_check; seal_check
+[ "$WAS_OPEN" = 0 ] || [ ! -e "$CL" ] || die "a closed tree exists although the application path is present: manual review"
+OLD_TEN=$(cat "$BK/old-ten.sha256"); NEW_TEN=$(cat "$BK/new-ten.sha256"); UNCH_TEN=$(cat "$BK/unchanged-ten.sha256")
+lock_acquire "$BKROOT/.deploy.lock"
+LOG=$BK/rollback.log; JOURNAL=$BK/journal; CLOSED_NOW=$((1 - WAS_OPEN)); PHASE=pre
+on_exit() {
+  local rc=$?; trap - EXIT INT TERM
+  if [ "$CLOSED_NOW" = 1 ] && [ "$PHASE" = pre ] && [ "$WAS_OPEN" = 1 ]; then
+    if gate_open "$CL"; then CLOSED_NOW=0; say "site reopened exactly as it was: nothing had been changed"; fi
+  fi
+  if [ "$CLOSED_NOW" = 1 ]; then say "SITE REMAINS CLOSED. State of the ten files: $(release_state "$CL" 2>/dev/null || echo unknown). Re-run rollback.sh (idempotent) or investigate."; else lock_release; fi
+  [ "$rc" = 0 ] || say "ROLLBACK_NOT_COMPLETE"
+  exit "$rc"
+}
+trap on_exit EXIT; trap 'exit 130' INT TERM
+if [ "$WAS_OPEN" = 1 ]; then gate_close "$CL"; CLOSED_NOW=1; fi
+T0=$SECONDS
+if [ "$WAS_OPEN" = 1 ]; then drain "$CL" || die "in-flight processes did not drain; nothing changed"; fi
+S=$(release_state "$CL"); say "current release state of the ten files: $S  (O=baseline N=ISO1 ?=other)"
+case "$S" in *'?'*) die "a replaced file is neither the baseline nor ISO1: refusing to touch it (the site stays closed for review)";; esac
+( cd "$CL" && printf '%s\n' "$UNCH_TEN" | sha256sum -c --quiet - >/dev/null 2>&1 ) || die "an unchanged file differs from the baseline: unknown change, refusing"
+left=$(find "$CL" -maxdepth 1 -name '*.deploytmp.*' -type f | wc -l); [ "$left" = 0 ] || { find "$CL" -maxdepth 1 -name '*.deploytmp.*' -type f -delete; say "removed $left leftover temp copy(ies) of an interrupted deploy"; }
+manifest "$CL" > "$BK/tree-prerollback.tsv"; modes "$CL" > "$BK/modes-prerollback.tsv"
+code "$BK/tree-before.tsv" > "$BK/c-before.tsv"; code "$BK/tree-prerollback.tsv" > "$BK/c-prerb.tsv"
+d=$( { chgd "$BK/c-before.tsv" "$BK/c-prerb.tsv"; miss "$BK/c-before.tsv" "$BK/c-prerb.tsv"; newf "$BK/c-before.tsv" "$BK/c-prerb.tsv"; } | LC_ALL=C sort -u )
+allowed=$( { printf './%s\n' $CHG; echo ./config.php; } | LC_ALL=C sort )
+extra=$(printf '%s\n' "$d" | grep -v '^$' | LC_ALL=C sort | LC_ALL=C comm -23 - <(printf '%s\n' "$allowed") || true)
+[ -z "$extra" ] || { say "code files other than the ten (and config.php) differ from the backup:"; say "$extra"; die "unknown change: refusing"; }
+[ -z "$(miss "$BK/tree-before.tsv" "$BK/tree-prerollback.tsv")" ] || die "files vanished since the backup"
+PHASE=swap; jlog "ROLLBACK_SWAPPING state=$S"
+for i in $(seq 1 10); do f=$(printf '%s\n' $CHG | sed -n "${i}p"); c=$(printf '%s' "$S" | cut -c"$i")
+  [ "$c" = O ] && continue
+  t="$CL/$f.rbtmp.$$"; cp -p -- "$BK/app-before/$f" "$t"; chmod --reference="$CL/$f" -- "$t"; mv -T -- "$t" "$CL/$f"
+done
+sync; jlog "ROLLBACK_SWAPPED"
+ok=1
+[ "$(release_state "$CL")" = OOOOOOOOOO ] || { say "FAIL: the ten files are not all baseline"; ok=0; }
+( cd "$CL" && sha256sum -c --quiet "$BK/baseline-all.sha256" >/dev/null 2>&1 ) || { say "FAIL: not all 20 files equal the baseline"; ok=0; }
+manifest "$CL" > "$BK/tree-postrollback.tsv"; modes "$CL" > "$BK/modes-postrollback.tsv"; code "$BK/tree-postrollback.tsv" > "$BK/c-rb.tsv"
+d2=$( { chgd "$BK/c-before.tsv" "$BK/c-rb.tsv"; miss "$BK/c-before.tsv" "$BK/c-rb.tsv"; newf "$BK/c-before.tsv" "$BK/c-rb.tsv"; } | LC_ALL=C sort -u )
+{ [ -z "$d2" ] || [ "$d2" = "./config.php" ]; } || { say "FAIL: code state differs from the backup beyond config.php:"; say "$d2"; ok=0; }
+[ "$(grep -F "./.user.ini$TAB" "$BK/tree-prerollback.tsv")" = "$(grep -F "./.user.ini$TAB" "$BK/tree-postrollback.tsv")" ] && [ "$(grep -F "./config.php$TAB" "$BK/tree-prerollback.tsv")" = "$(grep -F "./config.php$TAB" "$BK/tree-postrollback.tsv")" ] || { say "FAIL: config.php/.user.ini changed"; ok=0; }
+cmp -s "$BK/modes-prerollback.tsv" "$BK/modes-postrollback.tsv" || { say "FAIL: permissions/owners/types changed"; ok=0; }
+cmp -s <(data "$BK/tree-prerollback.tsv") <(data "$BK/tree-postrollback.tsv") || { say "FAIL: runtime data differs across the rollback swap"; ok=0; }
+[ -z "$(find "$CL" -name '*.rbtmp.*' -print -quit)" ] || { say "FAIL: leftover temp files"; ok=0; }
+[ "$ok" = 1 ] || die "ROLLBACK_VERIFICATION_FAILED (site stays closed)"
+gate_open "$CL" || die "could not reopen"; CLOSED_NOW=0
+[ "$(release_state "$APP")" = OOOOOOOOOO ] || die "after reopening, the served tree is not the baseline"
+rm -f -- "$BK/DEPLOYED"; printf 'seal=%s\n' "$SEAL_SHA" > "$BK/ROLLED_BACK"
+say "site reopened after $((SECONDS - T0))s. Runtime data was NOT restored (by design); config.php and .user.ini were not touched."
+say "ROLLBACK_VERIFIED"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/rollback.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/rsh_def.sh | size=3674 | sha256=1eca8a59e86bcda29afd0c17df4b3308e9fd5b2f6843d746adf21fb3430f5bfd | mode=0644 =====
+# SOURCE on the OWNER'S machine after setting:  PLANDIR (this folder), PLAN_ROOT_SHA (sha256 of SHA256SUMS, published out-of-band), PROD (user@host).
+# Nothing is ever sent that was not (a) listed in the exact bundle inventory and (b) hash-verified from the SAME in-memory copy that is transmitted.
+PLAN_EXPECT="SHA256SUMS approved.env backup.sh cfg_facts.php common.sh cron_classify.sh deploy.sh errlog.sh export_daily.sh inspect_config.sh local_prep.sh php_facts.sh preflight.sh readiness.sh reopen.sh rollback.sh rsh_def.sh stage.sh"
+SSH=(ssh -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "$PROD")
+plan_load() {
+  local n c h found want listed sums l k v
+  : "${PLANDIR:?}" "${PLAN_ROOT_SHA:?}" "${PROD:?}"
+  [ -d "$PLANDIR" ] && [ ! -L "$PLANDIR" ] || { echo "plan_load: PLANDIR missing or a symlink"; return 1; }
+  found=$(find "$PLANDIR" -mindepth 1 -printf '%y %f\n' | LC_ALL=C sort)
+  want=$(for n in $PLAN_EXPECT; do echo "f $n"; done | LC_ALL=C sort)
+  [ "$found" = "$want" ] || { echo "plan_load: the folder is not EXACTLY the expected inventory (extra, missing, non-regular or nested entries)"; return 1; }
+  unset PLAN_TXT; declare -gA PLAN_TXT=()
+  for n in $PLAN_EXPECT; do c=$(cat -- "$PLANDIR/$n"; printf x) || return 1; PLAN_TXT[$n]=${c%x}; done
+  h=$(printf '%s' "${PLAN_TXT[SHA256SUMS]}" | sha256sum | cut -d' ' -f1)
+  [ "$h" = "$PLAN_ROOT_SHA" ] || { echo "plan_load: SHA256SUMS does not match PLAN_ROOT_SHA"; return 1; }
+  listed=$(printf '%s' "${PLAN_TXT[SHA256SUMS]}" | awk '{print $2}' | LC_ALL=C sort)
+  want=$(for n in $PLAN_EXPECT; do [ "$n" = SHA256SUMS ] || echo "$n"; done | LC_ALL=C sort)
+  [ "$listed" = "$want" ] || { echo "plan_load: SHA256SUMS does not list exactly the expected files"; return 1; }
+  for n in $PLAN_EXPECT; do [ "$n" = SHA256SUMS ] && continue
+    h=$(printf '%s' "${PLAN_TXT[$n]}" | sha256sum | cut -d' ' -f1)
+    [ "$h" = "$(printf '%s' "${PLAN_TXT[SHA256SUMS]}" | awk -v n="$n" '$2==n{print $1}')" ] || { echo "plan_load: hash mismatch: $n"; return 1; }
+  done
+  PLAN_APPROVED=""
+  while IFS= read -r l; do
+    [ -n "$l" ] || continue
+    [[ $l =~ ^([A-Z_]+)=([A-Za-z0-9._/-]+)$ ]] || { echo "plan_load: malformed approved.env line"; return 1; }
+    k=${BASH_REMATCH[1]}; v=${BASH_REMATCH[2]}; printf -v c '%s=%q\n' "$k" "$v"; PLAN_APPROVED+=$c
+    printf -v "PLAN_$k" '%s' "$v"
+  done <<< "${PLAN_TXT[approved.env]}"
+  PLAN_LOADED=1; echo "PLAN_LOADED: $(printf '%s\n' $PLAN_EXPECT | wc -l) files verified against SHA256SUMS (root $PLAN_ROOT_SHA)"
+}
+rsh() {   # usage: rsh script.sh VAR1 VAR2 ...   (named LOCAL variables are sent with safe quoting; approved.env pins are always sent and cannot be overridden)
+  local name=$1 v line pre; shift
+  [ "${PLAN_LOADED:-0}" = 1 ] || { echo "rsh: run plan_load first"; return 1; }
+  case "$name" in *.sh) ;; *) echo "rsh: not a script"; return 1;; esac
+  [ -n "${PLAN_TXT[$name]+x}" ] || { echo "rsh: '$name' is not in the verified inventory"; return 1; }
+  pre=$PLAN_APPROVED
+  for v in "$@"; do
+    [[ $v =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || { echo "rsh: bad variable name"; return 1; }
+    case "$v" in APPROVED_*|PLAN_*|MIN_DRAIN_SECONDS|BASE_SHA|ISO_SHA) echo "rsh: '$v' is pinned by approved.env and cannot be passed"; return 1;; esac
+    printf -v line '%s=%q\n' "$v" "${!v-}"; pre+=$line
+  done
+  # line 1 makes the remote shell ignore HUP/PIPE and swallow the WHOLE verified stream before running any of it (a dropped SSH link cannot truncate a script half-way)
+  { printf '%s\n' 'trap "" HUP PIPE; __B=$(cat); eval "$__B"'; printf '%s' "$pre"; printf '%s\n' "${PLAN_TXT[common.sh]}"; printf '%s\n' "${PLAN_TXT[$name]}"; } | "${SSH[@]}" bash -s
+}
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/rsh_def.sh =====
+
+===== BEGIN FILE: rc3-iso1-prod-plan-scripts-v2/stage.sh | size=3204 | sha256=defce183715dfb031256bd738b3f0e27e3f221372dfd4d47e62aa5568c714215 | mode=0644 =====
+# Writes only inside $BK (release.tgz is uploaded there by the owner beforehand). Authorization 1 scope. Needs: APP BK SEAL_SHA ISO_SHA REL CHG NEW_TEN UNCH_TEN LINT PHP
+# Pass line: STAGE_VERIFIED
+set -euo pipefail; umask 077
+: "${APP:?}" "${BK:?}" "${SEAL_SHA:?}" "${ISO_SHA:?}" "${REL:?}" "${CHG:?}" "${NEW_TEN:?}" "${UNCH_TEN:?}" "${LINT:?}" "${PHP:?}"
+ok_path "/x/$REL" && case "$REL" in */*) false;; *) true;; esac || die "REL has an unsafe form"
+ident_app; ident_bkroot exist; ident_bk exist; bind_check; seal_check
+php_ok || die "PHP binary is not an absolute, root-owned, executable PHP ${PHP_EXPECT:-8.2}"
+[ -f "$BK/release.tgz" ] && [ ! -L "$BK/release.tgz" ] && [ "$(stat -c %u -- "$BK/release.tgz")" = "$UIDN" ] || die "release.tgz missing, a symlink, or not owned by this account"
+[ ! -e "$BK/stage" ] && [ ! -e "$BK/closed" ] && [ ! -e "$BK/STAGED" ] || die "stage/closed/STAGED already exists"
+lock_acquire "$BKROOT/.deploy.lock"; trap 'lock_release' EXIT
+LOG=$BK/stage.log; JOURNAL=$BK/journal
+[ "$(hash_of "$BK/release.tgz")" = "$ISO_SHA" ] || die "release.tgz SHA-256 differs from the pinned ISO1 hash (checked BEFORE extraction)"
+tar -tzf "$BK/release.tgz" > "$BK/release.names"
+if grep -qE '(^/|(^|/)\.\.(/|$))' "$BK/release.names"; then die "unsafe entry names"; fi
+[ -z "$(tar -tvzf "$BK/release.tgz" | grep -v '^[-d]' || true)" ] || die "links, hardlinks or special files in the archive"
+[ "$(tar -tvzf "$BK/release.tgz" | awk '{s+=$3} END{print (s<50000000)?1:0}')" = 1 ] || die "archive unpacks to more than 50 MB"
+[ "$(cut -d/ -f1 "$BK/release.names" | LC_ALL=C sort -u)" = "$REL" ] || die "unexpected top-level folder"
+mkdir -m 700 -- "$BK/stage"; tar -xzf "$BK/release.tgz" -C "$BK/stage" --no-same-owner
+R="$BK/stage/$REL"
+( cd "$R" && sha256sum -c --quiet SHA256SUMS >/dev/null 2>&1 ) || die "staged SHA256SUMS check failed"
+find "$R" -type f | sed "s|^$R/||" | LC_ALL=C sort > "$BK/found.txt"
+{ awk '{print $2}' "$R/SHA256SUMS"; echo SHA256SUMS; } | LC_ALL=C sort > "$BK/listed.txt"
+cmp -s "$BK/found.txt" "$BK/listed.txt" || die "staged tree is not exactly the listed files"
+[ -z "$(find "$R" ! -type f ! -type d -print -quit)" ] || die "non-regular entry in the stage"
+( cd "$R" && printf '%s\n' "$NEW_TEN" | sha256sum -c --quiet - >/dev/null 2>&1 && printf '%s\n' "$UNCH_TEN" | sha256sum -c --quiet - >/dev/null 2>&1 ) || die "ten replaced / ten unchanged hashes do not match the stage"
+# the ten "unchanged" lines must also be exactly the baseline's lines (sealed)
+while IFS= read -r l; do grep -qxF -- "$l" "$BK/baseline-all.sha256" || die "an 'unchanged' file differs from the sealed baseline"; done <<< "$UNCH_TEN"
+for f in $LINT; do "$PHP" -l "$R/$f" >/dev/null 2>&1 || die "LINT FAIL $f"; done
+printf '%s\n' "$NEW_TEN" > "$BK/new-ten.sha256"; printf '%s\n' "$UNCH_TEN" > "$BK/unchanged-ten.sha256"
+awk -v list="$CHG" 'BEGIN{n=split(list,a," ");for(i=1;i<=n;i++)w[a[i]]=1} ($2 in w)' "$BK/baseline-all.sha256" > "$BK/old-ten.sha256"
+[ "$(wc -l < "$BK/old-ten.sha256")" = 10 ] && [ "$(wc -l < "$BK/new-ten.sha256")" = 10 ] || die "ten-file lists are not ten lines"
+printf 'seal=%s iso=%s\n' "$SEAL_SHA" "$ISO_SHA" > "$BK/STAGED"; jlog "STAGED"
+say "STAGE_VERIFIED"
+===== END FILE: rc3-iso1-prod-plan-scripts-v2/stage.sh =====
